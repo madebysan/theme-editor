@@ -188,7 +188,7 @@ For Pattern B projects, the skill needs to convert oklch values to hex when writ
 2. Convert oklch → sRGB → hex using the CSS Color Level 4 spec
 3. If the value has an alpha channel (`oklch(1 0 0 / 10%)`), write as hex with alpha: `#RRGGBBAA`
 
-Since this conversion happens at apply-time in Claude's code generation (not in the browser), Claude should:
+Since this conversion happens at apply-time in the agent workflow rather than in the browser, the agent should:
 - Use known conversion formulas or a reference table
 - For common neutral values (no chroma), the conversion is straightforward:
   - `oklch(1 0 0)` → `#FFFFFF`

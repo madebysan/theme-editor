@@ -1,69 +1,71 @@
-<h1>Theme Editor</h1>
+# Theme Editor
 
-<p>Tune a React and Tailwind v4 theme while the app is running.<br>
-Change color, type, radius, and shadows in a floating visual editor.</p>
+Tune a React product’s visual system while the app is running. Theme Editor adds a development-only inspector for color, typography, surfaces, shape, interaction states, elevation, and motion, then exports the result as reusable CSS or JSON tokens.
 
-<p>
-  <img src="https://img.shields.io/badge/React-61dafb" alt="React">
-  <img src="https://img.shields.io/badge/TypeScript-3178c6" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Tailwind-38bdf8" alt="Tailwind">
-  <img src="https://img.shields.io/badge/Claude%20API-d97757" alt="Claude API">
-</p>
+The repository contains both the reusable runtime and an invokable Codex skill. Host projects keep their own token names through a small semantic adapter instead of forking the editor UI.
 
-<p><a href="#install">Install</a></p>
+## What it includes
 
-![Theme Editor cycling through presets on a dashboard](assets/theme-editor.gif)
+- Eight capability-driven tabs: Color, Type, Surface, Shape, States, Elevation, Motion, and Export
+- Curated preset browsing plus generated vivid, muted, deep, soft, and earthy color families
+- Thirty curated font pairings, 42 Google Font stacks, and arbitrary typed Google Font loading
+- Full-theme generation across color, typography, surfaces, density, states, elevation, and motion
+- Undo/redo, original-theme comparison, reset, local checkpoint, import, and export
+- A semantic host adapter for project-specific CSS variables, storage keys, Credits, and bundled fonts
+- Development-only rendering with project-specific localStorage persistence
 
-I prefer making design-token changes visually: pick colors, swap fonts, and see how the pieces fit together. Theme Editor packages that workflow as a Claude Code skill that adds a temporary editor to the app already running on your machine.
+## Repository layout
 
-![Theme Editor UI with Colors, Type, and Style tabs](assets/theme-editor-ui.png)
+```text
+skill/
+├── SKILL.md
+├── agents/openai.yaml
+├── assets/
+│   ├── components/theme-editor/
+│   ├── hooks/useTheme.ts
+│   └── lib/
+└── references/
+tests/
+scripts/link-active-skill.sh
+DESIGN.md
+```
 
-## What it does
-
-Type `/theme-editor` in [Claude Code](https://claude.com/claude-code) and it adds a floating popover to your running dev server. The editor reads the project's real CSS variables, applies changes in the browser, and stays out of production builds.
-
-Fourteen color presets, ten font pairings, and six style combinations provide starting points without locking the project to a theme. You can shuffle one category, undo changes, import or export JSON, and export the final values as CSS.
-
-## How it works
-
-The skill has three phases:
-
-| Command | What happens |
-|---------|-------------|
-| `/theme-editor` | Audits the CSS tokens, copies the editor into the project, and wires it into the root layout |
-| "apply this theme" + JSON | Writes the exported values into the project's CSS file |
-| "remove theme editor" | Deletes the injected files and imports while keeping the CSS changes |
-
-## Requirements
-
-- [Claude Code](https://claude.com/claude-code) CLI
-- A React project with **Tailwind CSS v4+**
-- CSS file using `@theme inline {}` or `@theme {}` with CSS variables
+`skill/assets/` is the canonical runtime source. The same files are copied into host projects during injection.
 
 ## Install
 
-In Claude Code, run:
-
-```
-/plugin add madebysan/theme-editor
+```bash
+curl -fsSL https://raw.githubusercontent.com/madebysan/theme-editor/main/install.sh | bash
 ```
 
-Or install manually:
+By default this installs to `~/.agents/skills/theme-editor`. Set `THEME_EDITOR_SKILLS_DIR` to install into another compatible skills directory.
+
+Start a fresh Codex task after installation, then invoke `$theme-editor` inside a React + Tailwind v4 project.
+
+## Local development
 
 ```bash
 git clone https://github.com/madebysan/theme-editor.git
-cp -r theme-editor/skill ~/.claude/skills/theme-editor
+cd theme-editor
+npm install
+npm run check
 ```
 
-## Usage
+Contributors can link a checkout directly into the active skills directory:
 
-1. Open a React + Tailwind v4 project in Claude Code
-2. Type `/theme-editor`
-3. Refresh your browser. A paintbrush icon appears in the bottom-left corner.
-4. Click to open the editor popover
-5. Tweak colors, fonts, and style tokens
-6. When happy, export as JSON and say "apply this theme" to make it permanent
-7. Say "remove theme editor" to clean up the injected files
+```bash
+./scripts/link-active-skill.sh
+```
+
+## How the skill works
+
+1. Audit the host project’s real CSS variables and component usage.
+2. Copy the shared runtime without flattening its folders.
+3. Generate `theme-config.ts` and `theme-defaults.ts` for the host’s semantic tokens.
+4. Render the editor only in development.
+5. Verify the live desktop surface, browser console, tests, and production build.
+
+See [DESIGN.md](DESIGN.md) for the product principles and runtime boundaries.
 
 ## License
 

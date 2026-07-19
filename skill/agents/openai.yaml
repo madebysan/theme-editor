@@ -1,0 +1,4 @@
+interface:
+  display_name: "Theme Editor"
+  short_description: "Explore and transfer live product themes"
+  default_prompt: "Use $theme-editor to add or upgrade the reusable Theme Editor in this project."

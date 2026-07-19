@@ -1,2 +1,8 @@
 .DS_Store
 *.log
+node_modules/
+coverage/
+
+# project-cleanup:start
+_archived/
+# project-cleanup:end

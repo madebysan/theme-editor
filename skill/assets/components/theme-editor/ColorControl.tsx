@@ -11,29 +11,33 @@ interface ColorControlProps {
 
 export default function ColorControl({ token, value, modified, onChange, onReset }: ColorControlProps) {
   return (
-    <div className="flex items-center gap-3 py-2">
+    <div className="flex min-h-11 items-center gap-2 py-1">
       <input
         type="color"
+        aria-label={token.label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-10 h-10 rounded-md border border-border cursor-pointer flex-shrink-0 p-0.5"
+        className="h-8 w-8 flex-shrink-0 cursor-pointer rounded-md border border-border p-0.5"
         title={token.label}
       />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-foreground truncate">{token.label}</div>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{token.label}</div>
         <input
           type="text"
+          aria-label={`${token.label} hex`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-28 text-xs font-mono text-muted-foreground bg-transparent border-b border-transparent hover:border-border focus:border-primary focus:outline-none py-0.5 uppercase"
+          className="w-20 border-b border-transparent bg-transparent py-1 text-right font-mono text-[10px] uppercase text-muted-foreground hover:border-border focus:border-primary focus:outline-none"
           spellCheck={false}
         />
       </div>
       {modified && (
         <button
+          type="button"
           onClick={onReset}
-          className="p-1.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+          className="grid h-7 w-7 flex-shrink-0 place-items-center text-muted-foreground transition-colors hover:text-foreground"
           title={`Reset to ${token.defaultValue}`}
+          aria-label={`Reset ${token.label}`}
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>

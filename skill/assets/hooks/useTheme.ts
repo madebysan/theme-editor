@@ -1,6 +1,13 @@
-import { useReducer, useEffect, useRef, useCallback } from 'react'
+import { useReducer, useEffect, useRef, useCallback, useState } from 'react'
 import { THEME_TOKENS, getTokenDefault } from '../lib/theme-defaults'
-import { saveThemeOverrides, loadThemeOverrides, type ThemeOverrides } from '../lib/theme-storage'
+import {
+  saveThemeOverrides,
+  saveThemeSnapshot,
+  loadThemeOverrides,
+  loadThemeSnapshot,
+  parseThemeOverrides,
+  type ThemeOverrides,
+} from '../lib/theme-storage'
 import { applyThemeOverrides, removeThemeOverride } from '../lib/theme-apply'
 
 const MAX_HISTORY = 50
@@ -16,12 +23,18 @@ type ThemeAction =
   | { type: 'RESET_TOKEN'; cssVar: string }
   | { type: 'RESET_ALL' }
   | { type: 'IMPORT'; overrides: ThemeOverrides }
+  | { type: 'RESTORE'; overrides: ThemeOverrides }
   | { type: 'BATCH_SET'; tokens: Record<string, string> }
   | { type: 'UNDO' }
   | { type: 'REDO' }
 
 function pushHistory(past: ThemeOverrides[], current: ThemeOverrides): ThemeOverrides[] {
   return [...past.slice(-(MAX_HISTORY - 1)), current]
+}
+
+function isTextEditingTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement
+    && (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
 }
 
 function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
@@ -62,6 +75,13 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
       return {
         overrides: action.overrides,
         past: pushHistory(state.past, state.overrides),
+        future: [],
+      }
+
+    case 'RESTORE':
+      return {
+        overrides: action.overrides,
+        past: [],
         future: [],
       }
 
@@ -108,27 +128,37 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
 }
 
 export function useTheme() {
-  const [state, dispatch] = useReducer(themeReducer, null, () => ({
-    overrides: loadThemeOverrides(),
+  const [state, dispatch] = useReducer(themeReducer, null, (): ThemeState => ({
+    overrides: {},
     past: [] as ThemeOverrides[],
     future: [] as ThemeOverrides[],
   }))
+  const [isPreviewingDefaults, setIsPreviewingDefaults] = useState(false)
 
   const saveTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const prevOverridesRef = useRef<ThemeOverrides>(state.overrides)
+  const previousAppliedOverridesRef = useRef<ThemeOverrides>(state.overrides)
+
+  // Defer localStorage access until after mount so server and first client render match.
+  useEffect(() => {
+    const storedOverrides = loadThemeOverrides()
+    if (Object.keys(storedOverrides).length > 0) {
+      dispatch({ type: 'RESTORE', overrides: storedOverrides })
+    }
+  }, [])
 
   // Apply overrides to DOM whenever they change — also remove stale properties
   useEffect(() => {
-    const prevKeys = Object.keys(prevOverridesRef.current)
-    const curKeys = new Set(Object.keys(state.overrides))
+    const appliedOverrides = isPreviewingDefaults ? {} : state.overrides
+    const prevKeys = Object.keys(previousAppliedOverridesRef.current)
+    const curKeys = new Set(Object.keys(appliedOverrides))
     for (const key of prevKeys) {
       if (!curKeys.has(key)) {
         removeThemeOverride(key)
       }
     }
-    applyThemeOverrides(state.overrides)
-    prevOverridesRef.current = state.overrides
-  }, [state.overrides])
+    applyThemeOverrides(appliedOverrides)
+    previousAppliedOverridesRef.current = appliedOverrides
+  }, [isPreviewingDefaults, state.overrides])
 
   // Debounce-save to localStorage
   useEffect(() => {
@@ -144,7 +174,9 @@ export function useTheme() {
   // Keyboard shortcuts: Cmd+Z = undo, Cmd+Shift+Z = redo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isTextEditingTarget(e.target)) return
       if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+        setIsPreviewingDefaults(false)
         if (e.shiftKey) {
           e.preventDefault()
           dispatch({ type: 'REDO' })
@@ -163,14 +195,17 @@ export function useTheme() {
   }, [state.overrides])
 
   const setToken = useCallback((cssVar: string, value: string) => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'SET_TOKEN', cssVar, value })
   }, [])
 
   const resetToken = useCallback((cssVar: string) => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'RESET_TOKEN', cssVar })
   }, [])
 
   const resetAll = useCallback(() => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'RESET_ALL' })
   }, [])
 
@@ -181,22 +216,30 @@ export function useTheme() {
   const hasAnyModification = Object.keys(state.overrides).length > 0
 
   const batchSetTokens = useCallback((tokens: Record<string, string>) => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'BATCH_SET', tokens })
   }, [])
 
-  const applyPreset = useCallback((presetOverrides: ThemeOverrides) => {
-    if (Object.keys(presetOverrides).length === 0) {
-      dispatch({ type: 'RESET_ALL' })
-    } else {
-      dispatch({ type: 'IMPORT', overrides: presetOverrides })
+  const applyPreset = useCallback((presetOverrides: ThemeOverrides, managedCssVars: string[]) => {
+    const nextTokens: ThemeOverrides = {}
+    for (const cssVar of managedCssVars) {
+      const value = presetOverrides[cssVar] ?? getTokenDefault(cssVar)
+      if (value !== undefined) {
+        nextTokens[cssVar] = value
+      }
     }
+
+    setIsPreviewingDefaults(false)
+    dispatch({ type: 'BATCH_SET', tokens: nextTokens })
   }, [])
 
   const undo = useCallback(() => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'UNDO' })
   }, [])
 
   const redo = useCallback(() => {
+    setIsPreviewingDefaults(false)
     dispatch({ type: 'REDO' })
   }, [])
 
@@ -204,7 +247,7 @@ export function useTheme() {
   const canRedo = state.future.length > 0
 
   const exportAsCSS = useCallback((): string => {
-    const lines = ['@theme {']
+    const lines = [':root {']
     for (const token of THEME_TOKENS) {
       const value = state.overrides[token.cssVar] ?? token.defaultValue
       lines.push(`  ${token.cssVar}: ${value};`)
@@ -221,20 +264,44 @@ export function useTheme() {
     return JSON.stringify(obj, null, 2)
   }, [state.overrides])
 
+  const exportOverridesAsJSON = useCallback((): string => {
+    return JSON.stringify(state.overrides, null, 2)
+  }, [state.overrides])
+
   const importFromJSON = useCallback((json: string): boolean => {
     try {
-      const parsed = JSON.parse(json) as Record<string, string>
+      const parsed = parseThemeOverrides(JSON.parse(json))
+      if (!parsed) return false
+
       const validOverrides: ThemeOverrides = {}
       for (const token of THEME_TOKENS) {
         if (token.cssVar in parsed && parsed[token.cssVar] !== token.defaultValue) {
           validOverrides[token.cssVar] = parsed[token.cssVar]
         }
       }
+      setIsPreviewingDefaults(false)
       dispatch({ type: 'IMPORT', overrides: validOverrides })
       return true
     } catch {
       return false
     }
+  }, [])
+
+  const togglePreviewDefaults = useCallback(() => {
+    setIsPreviewingDefaults((isPreviewing) => !isPreviewing)
+  }, [])
+
+  const saveSnapshot = useCallback((): boolean => {
+    return saveThemeSnapshot(state.overrides)
+  }, [state.overrides])
+
+  const restoreSnapshot = useCallback((): boolean => {
+    const snapshot = loadThemeSnapshot()
+    if (snapshot === null) return false
+
+    setIsPreviewingDefaults(false)
+    dispatch({ type: 'IMPORT', overrides: snapshot })
+    return true
   }, [])
 
   return {
@@ -246,6 +313,7 @@ export function useTheme() {
     hasAnyModification,
     exportAsCSS,
     exportAsJSON,
+    exportOverridesAsJSON,
     importFromJSON,
     undo,
     redo,
@@ -253,5 +321,9 @@ export function useTheme() {
     canRedo,
     batchSetTokens,
     applyPreset,
+    isPreviewingDefaults,
+    togglePreviewDefaults,
+    saveSnapshot,
+    restoreSnapshot,
   }
 }
