@@ -113,7 +113,7 @@ export default function ThemeExportImport({
       </section>
 
       <section className="border-t border-border/50 pt-2">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Transfer</div>
+        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Export and import</div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"

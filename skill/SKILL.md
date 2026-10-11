@@ -9,15 +9,17 @@ Install a desktop-first, development-only theme inspector into an existing React
 
 ## Capabilities
 
-- Color presets with previous/next browsing
+- Visual color-direction cards with clear selected state
 - Generated color families spanning vivid, muted, deep, soft, and earthy profiles
-- Shared font catalog with at least 30 Google Fonts plus arbitrary typed Google Font names
-- Independent interface/display fonts and optical-size controls
+- Coordinated accent families covering base, page text, foreground, container, and hover shades
+- Appearance-aware full-theme generation that preserves the host's light or dark mode
+- Shared categorized font catalog with at least 30 Google Fonts plus arbitrary typed Google Font names
+- Host-defined typography roles, compatible font sets, and optional optical-size controls
 - Surface editing with contrast diagnostics
 - Shape, density, border, state, elevation, and motion controls
 - Full-theme generation, category shuffles, undo/redo, reset, and original-theme comparison
 - Local checkpoint, CSS/JSON export, JSON import, and configurable Credits link
-- Capability-driven tabs: hide categories the host does not register
+- Capability-driven collapsible sections: hide categories the host does not register
 - Development-only rendering and localStorage persistence
 
 ## Source layout
@@ -61,16 +63,21 @@ Confirm:
 - `lucide-react` availability
 - existing Theme Editor files or imports
 
+Before enabling controls, produce a host capability audit that maps every proposed token to at least one visible consumer. Include stylesheet variables, Tailwind aliases, inline JSX/TSX styles, Canvas rendering, and mode selectors. Classify gaps as wired, derived, hard-coded, or inactive. Do not expose a control until its representative consumer visibly responds.
+
 If the project uses Tailwind v3 or direct hardcoded colors, explain the gap before restructuring anything beyond the requested editor scope.
 
 ### 2. Audit runtime tokens
 
-Read `references/css-patterns.md` when the CSS structure is not obvious. Use `rg` to connect utilities and CSS variables to real components. Separate:
+Read `references/css-patterns.md` when the CSS structure is not obvious. Use `rg` to connect utilities and CSS variables to real components. Search stylesheets, JSX/TSX inline `fontFamily` declarations, and Canvas `ctx.font` strings. Separate:
 
 - values declared directly inside `@theme {}`
 - dynamic mappings in `@theme inline {}`
 - source values in `:root` and `.dark`
 - project-specific variables used outside Tailwind utilities
+- hard-coded font stacks in component or Canvas styles that would bypass registered font tokens
+- fixed accent-family shades, rgba values, and category/status colors that would not follow the primary accent
+- hard-coded radii, heights, and density values that would bypass registered shape tokens
 
 Runtime editing requires utilities to resolve through CSS variables. Prefer:
 
@@ -96,13 +103,17 @@ Install `lucide-react` only when missing.
 
 Read `references/host-adapter.md`. Tailor these files instead of putting project names into shared components:
 
-- `lib/theme-config.ts`: Credits URL, project-specific storage keys, semantic role-to-variable mapping, and labels for bundled fonts.
-- `lib/theme-defaults.ts`: only tokens that visibly affect this project, with accurate defaults, categories, controls, ranges, and font roles.
-- `lib/theme-presets.ts`: keep the reusable Google Font catalog; prepend bundled font pairings only when the host already provides those fonts.
+- `lib/theme-config.ts`: Credits URL, project-specific storage keys, light/dark appearance preference, semantic role-to-variable mapping, and labels for bundled fonts.
+- `lib/theme-defaults.ts`: only tokens that visibly affect this project, with accurate defaults, categories, controls, ranges, and host-defined font roles.
+- `lib/theme-presets.ts`: keep the reusable categorized Google Font catalog; map reusable font directions onto the host roles and prepend bundled font sets only when the host already provides those fonts.
 
 Keep all registered role variables distinct. The accent, accent text, and accent foreground roles must not point to the same CSS variable.
 
-Use the host project name in storage keys. Use its repository URL for Credits when one exists; otherwise use `https://github.com/madebysan/theme-editor`.
+Treat an accent as a semantic family, not a single swatch. Map or add distinct variables for the base accent, accent text, foreground on accent, soft accent container, and filled-control hover shade. Generated families must update all five together and keep container shades in the same hue family. Keep unrelated category, data-series, success, warning, and danger colors independent unless the host intentionally derives them from the brand accent.
+
+Wire every registered font role into its real consumers, including inline JSX/TSX styles. Resolve semantic CSS variables before building Canvas font strings and redraw Canvas surfaces when the variables change. A font control is incomplete if representative text still names the original family directly. Register as many roles as the host design needs; the shared runtime does not cap the role count.
+
+Use the host project name in storage keys. Credits link to `https://santiagoalonso.com` unless san explicitly provides another destination for the host.
 
 ### 5. Add missing host tokens
 
@@ -145,11 +156,15 @@ Never include the editor in production output.
 Run the host's type check, tests, lint, and production build. Then verify in a desktop browser:
 
 - trigger opens and returns focus correctly
-- every registered tab appears and unavailable tabs stay hidden
-- selected tab and active-change counts are clear
-- presets browse with arrows
+- every registered section appears and unavailable sections stay hidden
+- sections expand independently, several can remain open, and collapsed controls are not keyboard-focusable
+- active-change counts and grouped section resets are clear; grouped resets remain undoable
+- visual direction cards select curated presets and show the current direction
 - Color Shuffle creates visibly different saturation/lightness profiles
-- both font controls expose the same catalog and typed Google Fonts load
+- Color Shuffle updates base, text, foreground, container, and hover shades as one coherent family
+- full-theme generation keeps light projects light and dark projects dark
+- every registered font role changes representative live text, uses its configured catalog, participates in compatible font sets when provided, and loads typed Google Fonts
+- every registered radius and density token visibly changes at least one real host component
 - state color pickers accept CSS colors
 - full-theme generation changes multiple categories in one undoable action
 - checkpoint, export, import, Credits, reset, and comparison work

@@ -1,6 +1,11 @@
 import { getTokensByCategory } from './theme-defaults'
 import { THEME_EDITOR_CONFIG, createRoleOverrides } from './theme-config'
-import { FONT_PAIRINGS } from './theme-presets'
+import type { ThemeAppearance } from './theme-config'
+import {
+  getCompatibleFontSets,
+  getFontFamilyOptions,
+  getFontSetOverrides,
+} from './theme-presets'
 import type { ThemeOverrides } from './theme-storage'
 
 const { roles } = THEME_EDITOR_CONFIG
@@ -12,14 +17,13 @@ interface ThemeProfile {
 
 interface RandomThemeOptions {
   getToken: (cssVar: string) => string
-  bodyFontCssVar?: string
-  displayFontCssVar?: string
-  currentFontPairingIndex: number
+  currentFontSetIndex: number
+  appearance?: ThemeAppearance
 }
 
 export interface RandomThemeVariation {
   label: string
-  fontPairingIndex: number | null
+  fontSetIndex: number | null
   overrides: ThemeOverrides
 }
 
@@ -47,62 +51,120 @@ const COLOR_CHARACTER_PROFILES: ColorCharacterProfile[] = [
   { name: 'Earthy', saturation: [30, 58], lightness: [34, 54] },
 ]
 
-const SURFACE_PROFILES: ThemeProfile[] = [
-  {
-    name: 'Charcoal',
-    overrides: {
-      [roles.background]: '#111315',
-      [roles.panelSurface]: '#171A1D',
-      [roles.inputSurface]: '#22262B',
-      [roles.text]: '#F0F1EC',
+const SURFACE_PROFILES: Record<ThemeAppearance, ThemeProfile[]> = {
+  light: [
+    {
+      name: 'Warm paper',
+      overrides: {
+        [roles.background]: '#FFFDF8',
+        [roles.panelSurface]: '#FBF7EF',
+        [roles.inputSurface]: '#F4EFE6',
+        [roles.text]: '#211F1B',
+      },
     },
-  },
-  {
-    name: 'Midnight blue',
-    overrides: {
-      [roles.background]: '#071018',
-      [roles.panelSurface]: '#0C1823',
-      [roles.inputSurface]: '#142536',
-      [roles.text]: '#EDF6FF',
+    {
+      name: 'Soft pearl',
+      overrides: {
+        [roles.background]: '#FCFCFA',
+        [roles.panelSurface]: '#F5F6F3',
+        [roles.inputSurface]: '#EBEEEA',
+        [roles.text]: '#1D2420',
+      },
     },
-  },
-  {
-    name: 'Espresso',
-    overrides: {
-      [roles.background]: '#140D0A',
-      [roles.panelSurface]: '#1D130F',
-      [roles.inputSurface]: '#2A1C15',
-      [roles.text]: '#F5EEE7',
+    {
+      name: 'Cool daylight',
+      overrides: {
+        [roles.background]: '#F8FAFD',
+        [roles.panelSurface]: '#EFF4F8',
+        [roles.inputSurface]: '#E5EDF3',
+        [roles.text]: '#17212B',
+      },
     },
-  },
-  {
-    name: 'Plum',
-    overrides: {
-      [roles.background]: '#120D17',
-      [roles.panelSurface]: '#1B1222',
-      [roles.inputSurface]: '#291A33',
-      [roles.text]: '#F4EEF7',
+    {
+      name: 'Blush paper',
+      overrides: {
+        [roles.background]: '#FFF9F7',
+        [roles.panelSurface]: '#FAF0ED',
+        [roles.inputSurface]: '#F3E5E1',
+        [roles.text]: '#2B1C1A',
+      },
     },
-  },
-  {
-    name: 'Evergreen',
-    overrides: {
-      [roles.background]: '#08120E',
-      [roles.panelSurface]: '#0E1B15',
-      [roles.inputSurface]: '#17271F',
-      [roles.text]: '#EDF7F0',
+    {
+      name: 'Sage paper',
+      overrides: {
+        [roles.background]: '#FAFCF8',
+        [roles.panelSurface]: '#F0F5EC',
+        [roles.inputSurface]: '#E5EDE0',
+        [roles.text]: '#1C261B',
+      },
     },
-  },
-  {
-    name: 'Slate',
-    overrides: {
-      [roles.background]: '#101216',
-      [roles.panelSurface]: '#171A21',
-      [roles.inputSurface]: '#222733',
-      [roles.text]: '#F0F2F7',
+    {
+      name: 'Lavender paper',
+      overrides: {
+        [roles.background]: '#FCFAFF',
+        [roles.panelSurface]: '#F4F0FA',
+        [roles.inputSurface]: '#EAE4F2',
+        [roles.text]: '#241C2B',
+      },
     },
-  },
-]
+  ],
+  dark: [
+    {
+      name: 'Charcoal',
+      overrides: {
+        [roles.background]: '#111315',
+        [roles.panelSurface]: '#171A1D',
+        [roles.inputSurface]: '#22262B',
+        [roles.text]: '#F0F1EC',
+      },
+    },
+    {
+      name: 'Midnight blue',
+      overrides: {
+        [roles.background]: '#071018',
+        [roles.panelSurface]: '#0C1823',
+        [roles.inputSurface]: '#142536',
+        [roles.text]: '#EDF6FF',
+      },
+    },
+    {
+      name: 'Espresso',
+      overrides: {
+        [roles.background]: '#140D0A',
+        [roles.panelSurface]: '#1D130F',
+        [roles.inputSurface]: '#2A1C15',
+        [roles.text]: '#F5EEE7',
+      },
+    },
+    {
+      name: 'Plum',
+      overrides: {
+        [roles.background]: '#120D17',
+        [roles.panelSurface]: '#1B1222',
+        [roles.inputSurface]: '#291A33',
+        [roles.text]: '#F4EEF7',
+      },
+    },
+    {
+      name: 'Evergreen',
+      overrides: {
+        [roles.background]: '#08120E',
+        [roles.panelSurface]: '#0E1B15',
+        [roles.inputSurface]: '#17271F',
+        [roles.text]: '#EDF7F0',
+      },
+    },
+    {
+      name: 'Slate',
+      overrides: {
+        [roles.background]: '#101216',
+        [roles.panelSurface]: '#171A21',
+        [roles.inputSurface]: '#222733',
+        [roles.text]: '#F0F2F7',
+      },
+    },
+  ],
+}
 
 const SHAPE_PROFILES: ThemeProfile[] = [
   {
@@ -157,40 +219,76 @@ const SHAPE_PROFILES: ThemeProfile[] = [
   },
 ]
 
-const BORDER_PROFILES: ThemeProfile[] = [
-  {
-    name: 'Hairline',
-    overrides: {
-      [roles.borderSubtle]: 'rgba(237, 234, 227, 0.04)',
-      [roles.borderMedium]: 'rgba(237, 234, 227, 0.07)',
-      [roles.borderStrong]: 'rgba(237, 234, 227, 0.12)',
+const BORDER_PROFILES: Record<ThemeAppearance, ThemeProfile[]> = {
+  light: [
+    {
+      name: 'Hairline',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(33, 31, 27, 0.07)',
+        [roles.borderMedium]: 'rgba(33, 31, 27, 0.12)',
+        [roles.borderStrong]: 'rgba(33, 31, 27, 0.2)',
+      },
     },
-  },
-  {
-    name: 'Crisp',
-    overrides: {
-      [roles.borderSubtle]: 'rgba(237, 234, 227, 0.11)',
-      [roles.borderMedium]: 'rgba(237, 234, 227, 0.18)',
-      [roles.borderStrong]: 'rgba(237, 234, 227, 0.3)',
+    {
+      name: 'Crisp',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(33, 31, 27, 0.12)',
+        [roles.borderMedium]: 'rgba(33, 31, 27, 0.2)',
+        [roles.borderStrong]: 'rgba(33, 31, 27, 0.32)',
+      },
     },
-  },
-  {
-    name: 'Accent edge',
-    overrides: {
-      [roles.borderSubtle]: `color-mix(in srgb, var(${roles.accent}) 10%, transparent)`,
-      [roles.borderMedium]: `color-mix(in srgb, var(${roles.accent}) 18%, transparent)`,
-      [roles.borderStrong]: `color-mix(in srgb, var(${roles.accent}) 32%, transparent)`,
+    {
+      name: 'Accent edge',
+      overrides: {
+        [roles.borderSubtle]: `color-mix(in srgb, var(${roles.accent}) 12%, transparent)`,
+        [roles.borderMedium]: `color-mix(in srgb, var(${roles.accent}) 22%, transparent)`,
+        [roles.borderStrong]: `color-mix(in srgb, var(${roles.accent}) 38%, transparent)`,
+      },
     },
-  },
-  {
-    name: 'Cool glass',
-    overrides: {
-      [roles.borderSubtle]: 'rgba(190, 205, 255, 0.07)',
-      [roles.borderMedium]: 'rgba(190, 205, 255, 0.13)',
-      [roles.borderStrong]: 'rgba(190, 205, 255, 0.22)',
+    {
+      name: 'Cool line',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(44, 62, 86, 0.08)',
+        [roles.borderMedium]: 'rgba(44, 62, 86, 0.15)',
+        [roles.borderStrong]: 'rgba(44, 62, 86, 0.26)',
+      },
     },
-  },
-]
+  ],
+  dark: [
+    {
+      name: 'Hairline',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(237, 234, 227, 0.04)',
+        [roles.borderMedium]: 'rgba(237, 234, 227, 0.07)',
+        [roles.borderStrong]: 'rgba(237, 234, 227, 0.12)',
+      },
+    },
+    {
+      name: 'Crisp',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(237, 234, 227, 0.11)',
+        [roles.borderMedium]: 'rgba(237, 234, 227, 0.18)',
+        [roles.borderStrong]: 'rgba(237, 234, 227, 0.3)',
+      },
+    },
+    {
+      name: 'Accent edge',
+      overrides: {
+        [roles.borderSubtle]: `color-mix(in srgb, var(${roles.accent}) 10%, transparent)`,
+        [roles.borderMedium]: `color-mix(in srgb, var(${roles.accent}) 18%, transparent)`,
+        [roles.borderStrong]: `color-mix(in srgb, var(${roles.accent}) 32%, transparent)`,
+      },
+    },
+    {
+      name: 'Cool glass',
+      overrides: {
+        [roles.borderSubtle]: 'rgba(190, 205, 255, 0.07)',
+        [roles.borderMedium]: 'rgba(190, 205, 255, 0.13)',
+        [roles.borderStrong]: 'rgba(190, 205, 255, 0.22)',
+      },
+    },
+  ],
+}
 
 const STATE_PROFILES: ThemeProfile[] = [
   {
@@ -223,7 +321,7 @@ const STATE_PROFILES: ThemeProfile[] = [
   },
 ]
 
-const EFFECT_PROFILES: ThemeProfile[] = [
+const DARK_EFFECT_PROFILES: ThemeProfile[] = [
   {
     name: 'Snappy',
     overrides: {
@@ -266,11 +364,25 @@ const EFFECT_PROFILES: ThemeProfile[] = [
   },
 ]
 
+const LIGHT_EFFECT_PROFILES: ThemeProfile[] = DARK_EFFECT_PROFILES.map((profile, index) => ({
+  ...profile,
+  overrides: {
+    ...profile.overrides,
+    [roles.shadow]: ['rgba(45, 37, 29, 0.1)', 'rgba(45, 37, 29, 0.08)', 'rgba(45, 37, 29, 0.16)', 'rgba(45, 37, 29, 0.13)'][index],
+    [roles.shadowHeavy]: ['rgba(45, 37, 29, 0.18)', 'rgba(45, 37, 29, 0.14)', 'rgba(45, 37, 29, 0.28)', 'rgba(45, 37, 29, 0.23)'][index],
+  },
+}))
+
+const EFFECT_PROFILES: Record<ThemeAppearance, ThemeProfile[]> = {
+  light: LIGHT_EFFECT_PROFILES,
+  dark: DARK_EFFECT_PROFILES,
+}
+
 const TYPE_SCALE_PROFILES = [
-  { name: 'Compact type', bodyScale: 0.9, displayScale: 0.9 },
-  { name: 'Tight type', bodyScale: 0.95, displayScale: 0.95 },
-  { name: 'Airy type', bodyScale: 1.05, displayScale: 1.05 },
-  { name: 'Poster type', bodyScale: 1, displayScale: 1.15 },
+  { name: 'Compact type', scale: 0.9 },
+  { name: 'Tight type', scale: 0.95 },
+  { name: 'Airy type', scale: 1.05 },
+  { name: 'Expanded type', scale: 1.15 },
 ]
 
 function normalizeThemeValue(value: string): string {
@@ -306,6 +418,16 @@ function rgbToHex([red, green, blue]: [number, number, number]): string {
     .join('')}`.toUpperCase()
 }
 
+function mixRgb(
+  foreground: [number, number, number],
+  background: [number, number, number],
+  foregroundWeight: number,
+): [number, number, number] {
+  return foreground.map((channel, index) => (
+    Math.round(channel * foregroundWeight + background[index] * (1 - foregroundWeight))
+  )) as [number, number, number]
+}
+
 function getRelativeLuminance([red, green, blue]: [number, number, number]): number {
   const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
     const normalized = channel / 255
@@ -325,14 +447,45 @@ function getContrastRatio(
   return (lighter + 0.05) / (darker + 0.05)
 }
 
-function parseHexColor(value: string): [number, number, number] | null {
-  const match = value.trim().match(/^#([\da-f]{6})$/i)
-  if (!match) return null
-  return [
-    Number.parseInt(match[1].slice(0, 2), 16),
-    Number.parseInt(match[1].slice(2, 4), 16),
-    Number.parseInt(match[1].slice(4, 6), 16),
-  ]
+function parseCssColor(value: string): [number, number, number] | null {
+  const normalizedValue = value.trim()
+  const hexMatch = normalizedValue.match(/^#([\da-f]{3}|[\da-f]{6})$/i)
+  if (hexMatch) {
+    const hex = hexMatch[1].length === 3
+      ? hexMatch[1].split('').map((character) => character.repeat(2)).join('')
+      : hexMatch[1]
+    return [
+      Number.parseInt(hex.slice(0, 2), 16),
+      Number.parseInt(hex.slice(2, 4), 16),
+      Number.parseInt(hex.slice(4, 6), 16),
+    ]
+  }
+
+  const rgbMatch = normalizedValue.match(/^rgba?\((.+)\)$/i)
+  if (!rgbMatch) return null
+  const channels = rgbMatch[1].split(/[,\s/]+/).filter(Boolean).slice(0, 3)
+  if (channels.length !== 3) return null
+
+  const parsedChannels = channels.map((channel) => {
+    const numericValue = Number.parseFloat(channel)
+    if (!Number.isFinite(numericValue)) return Number.NaN
+    return channel.endsWith('%') ? Math.round(numericValue * 2.55) : Math.round(numericValue)
+  })
+  if (parsedChannels.some((channel) => Number.isNaN(channel))) return null
+  return parsedChannels.map((channel) => Math.min(255, Math.max(0, channel))) as [number, number, number]
+}
+
+export function inferThemeAppearance(background: string, text = ''): ThemeAppearance {
+  const backgroundRgb = parseCssColor(background)
+  const textRgb = parseCssColor(text)
+
+  if (backgroundRgb && textRgb) {
+    return getRelativeLuminance(backgroundRgb) >= getRelativeLuminance(textRgb) ? 'light' : 'dark'
+  }
+  if (backgroundRgb) {
+    return getRelativeLuminance(backgroundRgb) >= 0.35 ? 'light' : 'dark'
+  }
+  return 'dark'
 }
 
 function getContrastingInk(rgb: [number, number, number]): '#0A0A0B' | '#FFFFFF' {
@@ -356,19 +509,30 @@ export function createRandomColorVariation({
   const lightness = randomInRange(profile.lightness, random)
   const rgb = hslToRgb(hue, saturation, lightness)
   const accent = rgbToHex(rgb)
-  const backgroundRgb = parseHexColor(background) ?? [10, 10, 11]
+  const backgroundRgb = parseCssColor(background) ?? [10, 10, 11]
   const lightTextRgb = hslToRgb(hue, Math.min(saturation, 82), 78)
   const darkTextRgb = hslToRgb(hue, Math.min(saturation, 82), 28)
   const accentText = getContrastRatio(lightTextRgb, backgroundRgb) >= getContrastRatio(darkTextRgb, backgroundRgb)
     ? rgbToHex(lightTextRgb)
     : rgbToHex(darkTextRgb)
+  const accentInk = getContrastingInk(rgb)
+  const accentInkRgb = parseCssColor(accentInk) ?? [255, 255, 255]
+  const lighterHoverRgb = mixRgb(rgb, [255, 255, 255], 0.86)
+  const darkerHoverRgb = mixRgb(rgb, [0, 0, 0], 0.86)
+  const accentHoverRgb = getContrastRatio(lighterHoverRgb, accentInkRgb) >= getContrastRatio(darkerHoverRgb, accentInkRgb)
+    ? lighterHoverRgb
+    : darkerHoverRgb
+  const isLightBackground = getRelativeLuminance(backgroundRgb) >= 0.35
+  const accentContainerRgb = mixRgb(rgb, backgroundRgb, isLightBackground ? 0.14 : 0.22)
 
   return {
     label: `${profile.name} ${accent}`,
     overrides: createRoleOverrides({
       accent,
       accentText,
-      accentInk: getContrastingInk(rgb),
+      accentInk,
+      accentContainer: rgbToHex(accentContainerRgb),
+      accentHover: rgbToHex(accentHoverRgb),
     }),
   }
 }
@@ -385,24 +549,46 @@ function pickAlternativeProfile(profiles: ThemeProfile[], getToken: (cssVar: str
 
 function createTypeScaleProfile(): ThemeProfile {
   const profile = pickRandom(TYPE_SCALE_PROFILES)
-  const bodySizeToken = getTokensByCategory('font-size').find((token) => token.role === 'body')
-  const displaySizeToken = getTokensByCategory('font-size').find((token) => token.role === 'display')
-  const overrides: ThemeOverrides = {}
-
-  if (bodySizeToken) {
-    overrides[bodySizeToken.cssVar] = (Number(bodySizeToken.defaultValue) * profile.bodyScale).toFixed(3)
-  }
-  if (displaySizeToken) {
-    overrides[displaySizeToken.cssVar] = (Number(displaySizeToken.defaultValue) * profile.displayScale).toFixed(3)
-  }
+  const overrides = Object.fromEntries(getTokensByCategory('font-size').flatMap((token) => {
+    const defaultValue = Number(token.defaultValue)
+    return Number.isFinite(defaultValue)
+      ? [[token.cssVar, (defaultValue * profile.scale).toFixed(3)]]
+      : []
+  }))
 
   return { name: profile.name, overrides }
 }
 
-function pickAlternativeFontPairing(currentIndex: number): number | null {
-  if (FONT_PAIRINGS.length === 0) return null
-  const alternatives = FONT_PAIRINGS.map((_, index) => index).filter((index) => index !== currentIndex)
+function pickAlternativeFontSet(fontSetCount: number, currentIndex: number): number | null {
+  if (fontSetCount === 0) return null
+  const alternatives = Array.from({ length: fontSetCount }, (_, index) => index)
+    .filter((index) => index !== currentIndex)
   return pickRandom(alternatives.length > 0 ? alternatives : [0])
+}
+
+function createRandomFontOverrides(
+  getToken: (cssVar: string) => string,
+  currentFontSetIndex: number,
+): { fontSetIndex: number | null; overrides: ThemeOverrides } {
+  const fontTokens = getTokensByCategory('font')
+  const compatibleFontSets = getCompatibleFontSets(fontTokens)
+  const fontSetIndex = pickAlternativeFontSet(compatibleFontSets.length, currentFontSetIndex)
+
+  if (fontSetIndex !== null) {
+    return {
+      fontSetIndex,
+      overrides: getFontSetOverrides(compatibleFontSets[fontSetIndex], fontTokens),
+    }
+  }
+
+  const overrides = Object.fromEntries(fontTokens.flatMap((token) => {
+    const currentValue = getToken(token.cssVar)
+    const alternatives = getFontFamilyOptions(token).filter((value) => value !== currentValue)
+    const nextValue = alternatives.length > 0 ? pickRandom(alternatives) : currentValue
+    return nextValue ? [[token.cssVar, nextValue]] : []
+  }))
+
+  return { fontSetIndex: null, overrides }
 }
 
 export function createRandomStateVariation(
@@ -414,35 +600,27 @@ export function createRandomStateVariation(
 
 export function createRandomThemeVariation({
   getToken,
-  bodyFontCssVar,
-  displayFontCssVar,
-  currentFontPairingIndex,
+  currentFontSetIndex,
+  appearance = inferThemeAppearance(getToken(roles.background), getToken(roles.text)),
 }: RandomThemeOptions): RandomThemeVariation {
-  const surfaceProfile = pickAlternativeProfile(SURFACE_PROFILES, getToken)
+  const surfaceProfile = pickAlternativeProfile(SURFACE_PROFILES[appearance], getToken)
   const colorVariation = createRandomColorVariation({
     background: surfaceProfile.overrides[roles.background] ?? getToken(roles.background),
   })
   const shapeProfile = pickAlternativeProfile(SHAPE_PROFILES, getToken)
-  const borderProfile = pickAlternativeProfile(BORDER_PROFILES, getToken)
+  const borderProfile = pickAlternativeProfile(BORDER_PROFILES[appearance], getToken)
   const stateProfile = pickAlternativeProfile(STATE_PROFILES, getToken)
-  const effectProfile = pickAlternativeProfile(EFFECT_PROFILES, getToken)
+  const effectProfile = pickAlternativeProfile(EFFECT_PROFILES[appearance], getToken)
   const typeScaleProfile = createTypeScaleProfile()
-  const fontPairingIndex = pickAlternativeFontPairing(currentFontPairingIndex)
-  const fontOverrides: ThemeOverrides = {}
-
-  if (fontPairingIndex !== null && bodyFontCssVar && displayFontCssVar) {
-    const pairing = FONT_PAIRINGS[fontPairingIndex]
-    fontOverrides[bodyFontCssVar] = pairing.body
-    fontOverrides[displayFontCssVar] = pairing.display
-  }
+  const fontVariation = createRandomFontOverrides(getToken, currentFontSetIndex)
 
   return {
     label: [colorVariation.label, surfaceProfile.name, shapeProfile.name, stateProfile.name, effectProfile.name].join(' · '),
-    fontPairingIndex,
+    fontSetIndex: fontVariation.fontSetIndex,
     overrides: {
       ...colorVariation.overrides,
       ...surfaceProfile.overrides,
-      ...fontOverrides,
+      ...fontVariation.overrides,
       ...typeScaleProfile.overrides,
       ...shapeProfile.overrides,
       ...borderProfile.overrides,

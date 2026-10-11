@@ -4,6 +4,8 @@ export interface ThemeTokenRoles {
   accent: string
   accentText: string
   accentInk: string
+  accentContainer: string
+  accentHover: string
   background: string
   panelSurface: string
   inputSurface: string
@@ -26,15 +28,20 @@ export interface ThemeTokenRoles {
 }
 
 export type ThemeTokenRole = keyof ThemeTokenRoles
+export type ThemeAppearance = 'light' | 'dark'
+export type ThemeAppearancePreference = ThemeAppearance | 'auto'
 
 export const THEME_EDITOR_CONFIG = {
-  creditsUrl: 'https://github.com/madebysan/theme-editor',
+  creditsUrl: 'https://santiagoalonso.com',
   storageKey: 'theme-editor-overrides-v3',
   snapshotKey: 'theme-editor-snapshot-v2',
+  appearance: 'auto' as ThemeAppearancePreference,
   roles: {
     accent: '--primary',
     accentText: '--theme-accent-text',
     accentInk: '--primary-foreground',
+    accentContainer: '--theme-accent-container',
+    accentHover: '--theme-accent-hover',
     background: '--background',
     panelSurface: '--card',
     inputSurface: '--secondary',

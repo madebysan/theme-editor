@@ -1,5 +1,10 @@
+import type { FontFamilyCategory, ThemeToken } from './theme-defaults'
+import { getFontRole } from './theme-defaults'
 import type { ThemeOverrides } from './theme-storage'
 import { createRoleOverrides } from './theme-config'
+import { THEME_EDITOR_CONFIG } from './theme-config'
+
+const { roles } = THEME_EDITOR_CONFIG
 
 interface ThemePreset {
   name: string
@@ -23,7 +28,13 @@ function createAccentPreset({
   return {
     name,
     dot: accent,
-    overrides: createRoleOverrides({ accent, accentText, accentInk }),
+    overrides: createRoleOverrides({
+      accent,
+      accentText,
+      accentInk,
+      accentContainer: `color-mix(in srgb, var(${roles.accent}) 18%, var(${roles.background}))`,
+      accentHover: `color-mix(in srgb, var(${roles.accent}) 86%, var(${roles.text}))`,
+    }),
   }
 }
 
@@ -59,175 +70,166 @@ export const PRESETS: ThemePreset[] = [
   createAccentPreset({ name: 'Mint', accent: '#25E6A8', accentText: '#6FF0C5' }),
 ]
 
-export interface FontPairing {
+interface BuiltInFontDirection {
   name: string
-  body: string
-  display: string
+  primary: string
+  supporting: string
 }
 
-export const FONT_PAIRINGS: FontPairing[] = [
+const BUILT_IN_FONT_DIRECTIONS: BuiltInFontDirection[] = [
   // Editorial and literary display faces with mono-forward interfaces.
   {
     name: 'Space Grotesk + Space',
-    body: "'Space Mono', monospace",
-    display: "'Space Grotesk', sans-serif",
+    supporting: "'Space Mono', monospace",
+    primary: "'Space Grotesk', sans-serif",
   },
   {
     name: 'Lora + Source',
-    body: "'Source Code Pro', monospace",
-    display: "'Lora', serif",
+    supporting: "'Source Code Pro', monospace",
+    primary: "'Lora', serif",
   },
   {
     name: 'Manrope + Fira',
-    body: "'Fira Code', monospace",
-    display: "'Manrope', sans-serif",
+    supporting: "'Fira Code', monospace",
+    primary: "'Manrope', sans-serif",
   },
   {
     name: 'Sora + JetBrains',
-    body: "'JetBrains Mono', monospace",
-    display: "'Sora', sans-serif",
+    supporting: "'JetBrains Mono', monospace",
+    primary: "'Sora', sans-serif",
   },
   {
     name: 'Fraunces + DM Mono',
-    body: "'DM Mono', monospace",
-    display: "'Fraunces', serif",
+    supporting: "'DM Mono', monospace",
+    primary: "'Fraunces', serif",
   },
   {
     name: 'Cormorant + Plex',
-    body: 'var(--font-mono), monospace',
-    display: "'Cormorant Garamond', serif",
+    supporting: 'var(--font-mono), monospace',
+    primary: "'Cormorant Garamond', serif",
   },
   {
     name: 'Bodoni Moda + Roboto',
-    body: "'Roboto Mono', monospace",
-    display: "'Bodoni Moda', serif",
+    supporting: "'Roboto Mono', monospace",
+    primary: "'Bodoni Moda', serif",
   },
   {
     name: 'Instrument + Azeret',
-    body: "'Azeret Mono', monospace",
-    display: "'Instrument Serif', serif",
+    supporting: "'Azeret Mono', monospace",
+    primary: "'Instrument Serif', serif",
   },
   {
     name: 'DM Serif + DM Mono',
-    body: "'DM Mono', monospace",
-    display: "'DM Serif Display', serif",
+    supporting: "'DM Mono', monospace",
+    primary: "'DM Serif Display', serif",
   },
   {
     name: 'Libre Caslon + Courier',
-    body: "'Courier Prime', monospace",
-    display: "'Libre Caslon Display', serif",
+    supporting: "'Courier Prime', monospace",
+    primary: "'Libre Caslon Display', serif",
   },
   {
     name: 'Playfair + Source',
-    body: "'Source Code Pro', monospace",
-    display: "'Playfair Display', serif",
+    supporting: "'Source Code Pro', monospace",
+    primary: "'Playfair Display', serif",
   },
   {
     name: 'Crimson + Inconsolata',
-    body: "'Inconsolata', monospace",
-    display: "'Crimson Pro', serif",
+    supporting: "'Inconsolata', monospace",
+    primary: "'Crimson Pro', serif",
   },
   {
     name: 'Vollkorn + Martian',
-    body: "'Martian Mono', monospace",
-    display: "'Vollkorn', serif",
+    supporting: "'Martian Mono', monospace",
+    primary: "'Vollkorn', serif",
   },
   {
     name: 'Spectral + Noto Mono',
-    body: "'Noto Sans Mono', monospace",
-    display: "'Spectral', serif",
+    supporting: "'Noto Sans Mono', monospace",
+    primary: "'Spectral', serif",
   },
   {
     name: 'Literata + Roboto',
-    body: "'Roboto Mono', monospace",
-    display: "'Literata', serif",
+    supporting: "'Roboto Mono', monospace",
+    primary: "'Literata', serif",
   },
   {
     name: 'Young Serif + Space',
-    body: "'Space Mono', monospace",
-    display: "'Young Serif', serif",
+    supporting: "'Space Mono', monospace",
+    primary: "'Young Serif', serif",
   },
   {
     name: 'Gloock + Fira',
-    body: "'Fira Code', monospace",
-    display: "'Gloock', serif",
+    supporting: "'Fira Code', monospace",
+    primary: "'Gloock', serif",
   },
   {
     name: 'Prata + Plex',
-    body: 'var(--font-mono), monospace',
-    display: "'Prata', serif",
+    supporting: 'var(--font-mono), monospace',
+    primary: "'Prata', serif",
   },
   {
     name: 'Libre Baskerville + Courier',
-    body: "'Courier Prime', monospace",
-    display: "'Libre Baskerville', serif",
+    supporting: "'Courier Prime', monospace",
+    primary: "'Libre Baskerville', serif",
   },
   // Poster, grotesk, and experimental display directions.
   {
     name: 'Bebas Neue + Plex',
-    body: 'var(--font-mono), monospace',
-    display: "'Bebas Neue', sans-serif",
+    supporting: 'var(--font-mono), monospace',
+    primary: "'Bebas Neue', sans-serif",
   },
   {
     name: 'Oswald + Roboto',
-    body: "'Roboto Mono', monospace",
-    display: "'Oswald', sans-serif",
+    supporting: "'Roboto Mono', monospace",
+    primary: "'Oswald', sans-serif",
   },
   {
     name: 'Archivo Black + Noto',
-    body: "'Noto Sans Mono', monospace",
-    display: "'Archivo Black', sans-serif",
+    supporting: "'Noto Sans Mono', monospace",
+    primary: "'Archivo Black', sans-serif",
   },
   {
     name: 'Syne + Space',
-    body: "'Space Mono', monospace",
-    display: "'Syne', sans-serif",
+    supporting: "'Space Mono', monospace",
+    primary: "'Syne', sans-serif",
   },
   {
     name: 'Unbounded + JetBrains',
-    body: "'JetBrains Mono', monospace",
-    display: "'Unbounded', sans-serif",
+    supporting: "'JetBrains Mono', monospace",
+    primary: "'Unbounded', sans-serif",
   },
   {
     name: 'Barlow Condensed + Fira',
-    body: "'Fira Code', monospace",
-    display: "'Barlow Condensed', sans-serif",
+    supporting: "'Fira Code', monospace",
+    primary: "'Barlow Condensed', sans-serif",
   },
   {
     name: 'Urbanist + DM Mono',
-    body: "'DM Mono', monospace",
-    display: "'Urbanist', sans-serif",
+    supporting: "'DM Mono', monospace",
+    primary: "'Urbanist', sans-serif",
   },
   {
     name: 'Albert Sans + Source',
-    body: "'Source Code Pro', monospace",
-    display: "'Albert Sans', sans-serif",
+    supporting: "'Source Code Pro', monospace",
+    primary: "'Albert Sans', sans-serif",
   },
   {
     name: 'Outfit + Plex',
-    body: 'var(--font-mono), monospace',
-    display: "'Outfit', sans-serif",
+    supporting: 'var(--font-mono), monospace',
+    primary: "'Outfit', sans-serif",
   },
   {
     name: 'Chakra Petch + Chivo',
-    body: "'Chivo Mono', monospace",
-    display: "'Chakra Petch', sans-serif",
+    supporting: "'Chivo Mono', monospace",
+    primary: "'Chakra Petch', sans-serif",
   },
   {
     name: 'Cinzel + Inconsolata',
-    body: "'Inconsolata', monospace",
-    display: "'Cinzel', serif",
+    supporting: "'Inconsolata', monospace",
+    primary: "'Cinzel', serif",
   },
 ]
-
-/** Shared by both font roles so host projects do not artificially limit exploration by role. */
-export const FONT_FAMILY_OPTIONS = [
-  ...new Set(FONT_PAIRINGS.flatMap((pairing) => [pairing.body, pairing.display])),
-]
-
-export const GOOGLE_FONT_FAMILY_OPTIONS = FONT_FAMILY_OPTIONS.filter(
-  (fontFamily) => !fontFamily.trim().startsWith('var('),
-)
 
 const SYSTEM_FONTS = [
   'system-ui',
@@ -237,6 +239,155 @@ const SYSTEM_FONTS = [
   'ui-monospace',
   'serif',
 ]
+
+export interface FontSet {
+  name: string
+  values: Record<string, string>
+}
+
+export function createFontSets(
+  primaryRole: string,
+  supportingRole: string,
+): FontSet[] {
+  if (primaryRole === supportingRole) return []
+
+  return BUILT_IN_FONT_DIRECTIONS.map((direction) => ({
+    name: direction.name,
+    values: {
+      [primaryRole]: direction.primary,
+      [supportingRole]: direction.supporting,
+    },
+  }))
+}
+
+/**
+ * Default adapter. Host projects may replace or prepend sets with their own role IDs
+ * while keeping the shared catalog and createFontSets helper.
+ */
+export const FONT_SETS: FontSet[] = createFontSets('display', 'interface')
+
+const FONT_FAMILY_OPTIONS_BY_CATEGORY: Record<FontFamilyCategory, string[]> = {
+  sans: [
+    "'Inter', system-ui, sans-serif",
+    "'Archivo', sans-serif",
+    "'IBM Plex Sans', sans-serif",
+    "'DM Sans', sans-serif",
+    "'Manrope', sans-serif",
+    "'Sora', sans-serif",
+    "'Albert Sans', sans-serif",
+    "'Urbanist', sans-serif",
+    "'Outfit', sans-serif",
+    "'Roboto', sans-serif",
+    "'Noto Sans', sans-serif",
+    "'Source Sans 3', sans-serif",
+    "'Work Sans', sans-serif",
+  ],
+  serif: [
+    "'Lora', serif",
+    "'Fraunces', serif",
+    "'Cormorant Garamond', serif",
+    "'Bodoni Moda', serif",
+    "'Instrument Serif', serif",
+    "'DM Serif Display', serif",
+    "'Libre Caslon Display', serif",
+    "'Playfair Display', serif",
+    "'Crimson Pro', serif",
+    "'Vollkorn', serif",
+    "'Spectral', serif",
+    "'Literata', serif",
+    "'Young Serif', serif",
+    "'Gloock', serif",
+    "'Prata', serif",
+    "'Libre Baskerville', serif",
+    "'Cinzel', serif",
+  ],
+  display: [
+    "'Space Grotesk', sans-serif",
+    "'Bebas Neue', sans-serif",
+    "'Oswald', sans-serif",
+    "'Archivo Black', sans-serif",
+    "'Syne', sans-serif",
+    "'Unbounded', sans-serif",
+    "'Barlow Condensed', sans-serif",
+    "'Chakra Petch', sans-serif",
+  ],
+  mono: [
+    "'Space Mono', monospace",
+    "'Source Code Pro', monospace",
+    "'Fira Code', monospace",
+    "'JetBrains Mono', monospace",
+    "'DM Mono', monospace",
+    "'IBM Plex Mono', monospace",
+    "'Roboto Mono', monospace",
+    "'Azeret Mono', monospace",
+    "'Courier Prime', monospace",
+    "'Inconsolata', monospace",
+    "'Martian Mono', monospace",
+    "'Noto Sans Mono', monospace",
+    "'Chivo Mono', monospace",
+  ],
+  system: [
+    'system-ui',
+    '-apple-system',
+    'ui-sans-serif',
+    'sans-serif',
+    'ui-monospace',
+    'monospace',
+    'serif',
+  ],
+}
+
+const ALL_FONT_CATEGORIES: FontFamilyCategory[] = ['sans', 'serif', 'display', 'mono', 'system']
+
+function uniqueFontFamilies(fontFamilies: string[]): string[] {
+  return [...new Set(fontFamilies)]
+}
+
+export const FONT_FAMILY_OPTIONS = uniqueFontFamilies([
+  ...Object.values(FONT_FAMILY_OPTIONS_BY_CATEGORY).flat(),
+  ...BUILT_IN_FONT_DIRECTIONS.flatMap((direction) => [direction.primary, direction.supporting]),
+])
+
+export const GOOGLE_FONT_FAMILY_OPTIONS = FONT_FAMILY_OPTIONS.filter(
+  (fontFamily) => !fontFamily.trim().startsWith('var(') && !SYSTEM_FONTS.includes(fontFamily.toLowerCase()),
+)
+
+export function getFontFamilyOptions(token: ThemeToken): string[] {
+  const categories = token.fontCategories?.length
+    ? token.fontCategories
+    : ALL_FONT_CATEGORIES
+  const catalogOptions = categories.flatMap((category) => FONT_FAMILY_OPTIONS_BY_CATEGORY[category])
+
+  return uniqueFontFamilies([
+    token.defaultValue,
+    ...(token.fontOptions ?? []),
+    ...catalogOptions,
+  ])
+}
+
+export function getCompatibleFontSets(fontTokens: ThemeToken[]): FontSet[] {
+  const roles = fontTokens.map(getFontRole)
+  if (roles.some((role) => !role)) return []
+
+  const resolvedRoles = roles as string[]
+  if (new Set(resolvedRoles).size !== resolvedRoles.length) return []
+
+  return FONT_SETS.filter((fontSet) => (
+    resolvedRoles.every((role) => typeof fontSet.values[role] === 'string')
+  ))
+}
+
+export function getFontSetOverrides(
+  fontSet: FontSet,
+  fontTokens: ThemeToken[],
+): Record<string, string> {
+  return Object.fromEntries(fontTokens.flatMap((token) => {
+    const role = getFontRole(token)
+    const value = role ? fontSet.values[role] : undefined
+    return value ? [[token.cssVar, value]] : []
+  }))
+}
+
 
 export function loadGoogleFont(fontName: string): void {
   if (fontName.startsWith('var(') || SYSTEM_FONTS.includes(fontName.toLowerCase())) return

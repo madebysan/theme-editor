@@ -6,12 +6,12 @@ The repository contains both the reusable runtime and an invokable Codex skill. 
 
 ## What it includes
 
-- Eight capability-driven tabs: Color, Type, Surface, Shape, States, Elevation, Motion, and Export
-- Curated preset browsing plus generated vivid, muted, deep, soft, and earthy color families
-- Thirty curated font pairings, 42 Google Font stacks, and arbitrary typed Google Font loading
-- Full-theme generation across color, typography, surfaces, density, states, elevation, and motion
+- One capability-driven inspector with independently collapsible Theme Directions, Palette & Accent, Typography, Surfaces, Shape & Density, Interaction States, Elevation, Motion, and Export sections
+- Curated preset browsing plus generated vivid, muted, deep, soft, and earthy five-role accent families
+- Thirty reusable font directions, any number of host-defined typography roles, categorized role-specific catalogs, and arbitrary typed Google Font loading
+- Full-theme generation across color, typography, surfaces, density, states, elevation, and motion while preserving the host's light or dark appearance
 - Undo/redo, original-theme comparison, reset, local checkpoint, import, and export
-- A semantic host adapter for project-specific CSS variables, storage keys, Credits, and bundled fonts
+- A semantic host adapter for project-specific CSS variables, appearance, typography roles, storage keys, Credits, and bundled fonts
 - Development-only rendering with project-specific localStorage persistence
 
 ## Repository layout
@@ -59,7 +59,7 @@ Contributors can link a checkout directly into the active skills directory:
 
 ## How the skill works
 
-1. Audit the host project’s real CSS variables and component usage.
+1. Audit the host project’s real CSS variables and component usage, then expose only controls with visible consumers.
 2. Copy the shared runtime without flattening its folders.
 3. Generate `theme-config.ts` and `theme-defaults.ts` for the host’s semantic tokens.
 4. Render the editor only in development.
