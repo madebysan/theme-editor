@@ -1,6 +1,19 @@
-# Theme Editor
+<h1>Theme Editor</h1>
 
-Tune a React product’s visual system while the app is running. Theme Editor adds a development-only inspector for color, typography, surfaces, shape, interaction states, elevation, and motion, then exports the result as reusable CSS or JSON tokens.
+<p>Tune a React product’s visual system while the app is running.<br>
+A development-only inspector that exports your theme as CSS or JSON tokens.</p>
+
+<p>
+  <img src="https://img.shields.io/badge/React-61dafb" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-3178c6" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind-38bdf8" alt="Tailwind">
+</p>
+
+<p><a href="#install">Install</a></p>
+
+![Theme Editor's color, type and style panels](docs/screenshot.png)
+
+Theme Editor adds a development-only inspector for color, typography, surfaces, shape, interaction states, elevation, and motion, then exports the result as reusable CSS or JSON tokens.
 
 The repository contains both the reusable runtime and an invokable Codex skill. Host projects keep their own token names through a small semantic adapter instead of forking the editor UI.
 
