@@ -1,7 +1,7 @@
 <h1>Theme Editor</h1>
 
-<p>Tune a React product’s visual system while the app is running.<br>
-A development-only inspector that exports your theme as CSS or JSON tokens.</p>
+<p>Tune a React and Tailwind v4 theme live with a floating visual editor.<br>
+Development only, and it exports your theme as CSS or JSON tokens.</p>
 
 <p>
   <img src="https://img.shields.io/badge/React-61dafb" alt="React">
@@ -13,37 +13,15 @@ A development-only inspector that exports your theme as CSS or JSON tokens.</p>
 
 ![Theme Editor's color, type and style panels](docs/screenshot.png)
 
-Theme Editor adds a development-only inspector for color, typography, surfaces, shape, interaction states, elevation, and motion, then exports the result as reusable CSS or JSON tokens.
+Theme Editor adds an inspector to a running React app, for designers and developers who want to tune a visual system on the real product instead of in a mockup.
 
-The repository contains both the reusable runtime and an invokable Codex skill. Host projects keep their own token names through a small semantic adapter instead of forking the editor UI.
+- Adjust color, type, surfaces, shape, states, elevation and motion while the app runs.
+- Generate whole themes or accent families, with undo and a compare-to-original view.
+- Export the result as reusable CSS or JSON tokens.
 
-## What it includes
+## How it works
 
-- One capability-driven inspector with independently collapsible Theme Directions, Palette & Accent, Typography, Surfaces, Shape & Density, Interaction States, Elevation, Motion, and Export sections
-- Curated preset browsing plus generated vivid, muted, deep, soft, and earthy five-role accent families
-- Thirty reusable font directions, any number of host-defined typography roles, categorized role-specific catalogs, and arbitrary typed Google Font loading
-- Full-theme generation across color, typography, surfaces, density, states, elevation, and motion while preserving the host's light or dark appearance
-- Undo/redo, original-theme comparison, reset, local checkpoint, import, and export
-- A semantic host adapter for project-specific CSS variables, appearance, typography roles, storage keys, Credits, and bundled fonts
-- Development-only rendering with project-specific localStorage persistence
-
-## Repository layout
-
-```text
-skill/
-├── SKILL.md
-├── agents/openai.yaml
-├── assets/
-│   ├── components/theme-editor/
-│   ├── hooks/useTheme.ts
-│   └── lib/
-└── references/
-tests/
-scripts/link-active-skill.sh
-DESIGN.md
-```
-
-`skill/assets/` is the canonical runtime source. The same files are copied into host projects during injection.
+Theme Editor ships as a Codex skill. In a React and Tailwind v4 project, the skill reads your real CSS variables, copies in the editor, and connects only the controls your components actually use, through a small adapter that keeps your own token names. The editor renders only in development and saves its state in the browser. What it includes and how the skill installs are in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Install
 
@@ -51,36 +29,9 @@ DESIGN.md
 curl -fsSL https://raw.githubusercontent.com/madebysan/theme-editor/main/install.sh | bash
 ```
 
-By default this installs to `~/.agents/skills/theme-editor`. Set `THEME_EDITOR_SKILLS_DIR` to install into another compatible skills directory.
+It installs to `~/.agents/skills/theme-editor` (set `THEME_EDITOR_SKILLS_DIR` for another folder). Start a new Codex task and invoke `$theme-editor` in your project. Product principles are in [DESIGN.md](DESIGN.md).
 
-Start a fresh Codex task after installation, then invoke `$theme-editor` inside a React + Tailwind v4 project.
-
-## Local development
-
-```bash
-git clone https://github.com/madebysan/theme-editor.git
-cd theme-editor
-npm install
-npm run check
-```
-
-Contributors can link a checkout directly into the active skills directory:
-
-```bash
-./scripts/link-active-skill.sh
-```
-
-## How the skill works
-
-1. Audit the host project’s real CSS variables and component usage, then expose only controls with visible consumers.
-2. Copy the shared runtime without flattening its folders.
-3. Generate `theme-config.ts` and `theme-defaults.ts` for the host’s semantic tokens.
-4. Render the editor only in development.
-5. Verify the live desktop surface, browser console, tests, and production build.
-
-See [DESIGN.md](DESIGN.md) for the product principles and runtime boundaries.
-
-## License
+---
 
 [MIT](LICENSE)
 
