@@ -19,7 +19,7 @@ export default function TokenControlList({
   onReset,
 }: TokenControlListProps) {
   return (
-    <div className="space-y-1 divide-y divide-border/50">
+    <div className="te-rows">
       {tokens.map((token) => {
         const sharedProps = {
           token,

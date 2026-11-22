@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { Bookmark, Check, FileCode, FileJson, GitFork, History, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { ArrowUpRight, Bookmark, Check, History, Upload } from 'lucide-react'
 
 interface ThemeExportImportProps {
   creditsUrl: string
@@ -10,6 +10,46 @@ interface ThemeExportImportProps {
   importFromJSON: (json: string) => boolean
   saveSnapshot: () => boolean
   restoreSnapshot: () => boolean
+  hasSnapshot: () => boolean
+}
+
+type CopyTarget = 'css' | 'changed' | 'full'
+
+interface StatusMessage {
+  tone: 'info' | 'error'
+  text: string
+}
+
+const COPY_ACTIONS: { target: CopyTarget; label: string; copied: string }[] = [
+  { target: 'css', label: 'CSS', copied: 'CSS variables copied' },
+  { target: 'changed', label: 'Changed JSON', copied: 'Changed tokens copied as JSON' },
+  { target: 'full', label: 'Full JSON', copied: 'All tokens copied as JSON' },
+]
+
+/** The async clipboard needs a secure context; fall back for plain-http dev hosts. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // Fall through to the selection-based copy.
+  }
+
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.append(area)
+    area.select()
+    const copied = document.execCommand('copy')
+    area.remove()
+    return copied
+  } catch {
+    return false
+  }
 }
 
 export default function ThemeExportImport({
@@ -21,164 +61,163 @@ export default function ThemeExportImport({
   importFromJSON,
   saveSnapshot,
   restoreSnapshot,
+  hasSnapshot,
 }: ThemeExportImportProps) {
-  const [copiedCSS, setCopiedCSS] = useState(false)
-  const [copiedJSON, setCopiedJSON] = useState(false)
-  const [copiedOverrides, setCopiedOverrides] = useState(false)
-  const [importError, setImportError] = useState<string | null>(null)
-  const [snapshotMessage, setSnapshotMessage] = useState<string | null>(null)
+  const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null)
+  const [status, setStatus] = useState<StatusMessage | null>(null)
+  const [checkpointExists, setCheckpointExists] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const statusTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const copiedTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const handleCopyCSS = () => {
-    navigator.clipboard.writeText(exportAsCSS())
-    setCopiedCSS(true)
-    setTimeout(() => setCopiedCSS(false), 2000)
+  // localStorage is only readable after mount.
+  useEffect(() => {
+    setCheckpointExists(hasSnapshot())
+  }, [hasSnapshot])
+
+  useEffect(() => () => {
+    clearTimeout(statusTimeout.current)
+    clearTimeout(copiedTimeout.current)
+  }, [])
+
+  const showStatus = (message: StatusMessage) => {
+    clearTimeout(statusTimeout.current)
+    setStatus(message)
+    statusTimeout.current = setTimeout(() => setStatus(null), message.tone === 'error' ? 6000 : 3000)
   }
 
-  const handleCopyJSON = () => {
-    navigator.clipboard.writeText(exportAsJSON())
-    setCopiedJSON(true)
-    setTimeout(() => setCopiedJSON(false), 2000)
+  const handleCopy = async (target: CopyTarget, copiedMessage: string) => {
+    const text = target === 'css'
+      ? exportAsCSS()
+      : target === 'changed'
+        ? exportOverridesAsJSON()
+        : exportAsJSON()
+    const copied = await copyText(text)
+
+    if (!copied) {
+      showStatus({ tone: 'error', text: 'The browser blocked the clipboard. Try again from a focused tab.' })
+      return
+    }
+
+    clearTimeout(copiedTimeout.current)
+    setCopiedTarget(target)
+    copiedTimeout.current = setTimeout(() => setCopiedTarget(null), 2000)
+    showStatus({ tone: 'info', text: copiedMessage })
   }
 
-  const handleCopyOverrides = () => {
-    navigator.clipboard.writeText(exportOverridesAsJSON())
-    setCopiedOverrides(true)
-    setTimeout(() => setCopiedOverrides(false), 2000)
+  const handleSave = () => {
+    const saved = saveSnapshot()
+    setCheckpointExists(hasSnapshot())
+    showStatus(saved
+      ? { tone: 'info', text: 'Checkpoint saved in this browser' }
+      : { tone: 'error', text: 'Could not save the checkpoint. Browser storage is full or disabled.' })
   }
 
-  const showSnapshotMessage = (message: string) => {
-    setSnapshotMessage(message)
-    setTimeout(() => setSnapshotMessage(null), 2000)
+  const handleRestore = () => {
+    showStatus(restoreSnapshot()
+      ? { tone: 'info', text: 'Checkpoint restored. Undo brings back the previous state.' }
+      : { tone: 'error', text: 'No checkpoint saved yet' })
   }
 
-  const handleImport = () => {
-    fileInputRef.current?.click()
-  }
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    // Reset so the same file can be imported again.
+    event.target.value = ''
     if (!file) return
 
     const reader = new FileReader()
-    reader.onload = (event) => {
-      const text = event.target?.result as string
-      const success = importFromJSON(text)
-      if (!success) {
-        setImportError('Invalid JSON file. Make sure it contains theme token values.')
-        setTimeout(() => setImportError(null), 3000)
-      }
+    reader.onload = () => {
+      const imported = typeof reader.result === 'string' && importFromJSON(reader.result)
+      showStatus(imported
+        ? { tone: 'info', text: `Imported ${file.name}` }
+        : { tone: 'error', text: 'That file is not a theme export. It needs a JSON object of CSS variables.' })
     }
+    reader.onerror = () => showStatus({ tone: 'error', text: `Could not read ${file.name}` })
     reader.readAsText(file)
-
-    // Reset so the same file can be imported again
-    e.target.value = ''
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-xs font-semibold text-foreground">Theme workflow</h3>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
-            Save a working state or move theme tokens between projects.
-          </p>
+    <>
+      <p className="te-hint">
+        {modifiedCount === 0
+          ? 'Nothing changed yet. Exports hold the original theme.'
+          : `${modifiedCount} ${modifiedCount === 1 ? 'token' : 'tokens'} changed from the original theme.`}
+      </p>
+
+      <div className="te-group">
+        <div className="te-group-header">
+          <span className="te-group-label">Checkpoint</span>
+          <span className="te-group-meta">{checkpointExists ? 'One saved in this browser' : 'None saved'}</span>
         </div>
-        <span className="rounded-md bg-primary/15 px-2 py-1 text-[10px] font-bold tabular-nums text-primary">
-          {modifiedCount} changed
-        </span>
+        <div className="te-button-grid">
+          <button type="button" className="te-button" onClick={handleSave}>
+            <Bookmark aria-hidden="true" />
+            <span>Save checkpoint</span>
+          </button>
+          <button type="button" className="te-button" onClick={handleRestore} disabled={!checkpointExists}>
+            <History aria-hidden="true" />
+            <span>Restore checkpoint</span>
+          </button>
+        </div>
       </div>
 
-      <section>
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Checkpoint</div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => showSnapshotMessage(saveSnapshot() ? 'Checkpoint saved' : 'Could not save checkpoint')}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <Bookmark className="h-4 w-4 text-muted-foreground" />
-            Save
-          </button>
-
-          <button
-            type="button"
-            onClick={() => showSnapshotMessage(restoreSnapshot() ? 'Checkpoint restored' : 'No checkpoint available')}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <History className="h-4 w-4 text-muted-foreground" />
-            Restore
-          </button>
+      <div className="te-group">
+        <div className="te-group-header">
+          <span className="te-group-label">Copy to clipboard</span>
         </div>
-      </section>
+        <div className="te-button-grid te-button-grid--3">
+          {COPY_ACTIONS.map(({ target, label, copied }) => {
+            const isCopied = copiedTarget === target
 
-      <section className="border-t border-border/50 pt-2">
-        <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Export and import</div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={handleCopyCSS}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            {copiedCSS ? <Check className="h-4 w-4 text-primary" /> : <FileCode className="h-4 w-4 text-muted-foreground" />}
-            {copiedCSS ? 'Copied' : 'Copy CSS'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyOverrides}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            {copiedOverrides ? <Check className="h-4 w-4 text-primary" /> : <FileJson className="h-4 w-4 text-muted-foreground" />}
-            {copiedOverrides ? 'Copied' : 'Changed JSON'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyJSON}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            {copiedJSON ? <Check className="h-4 w-4 text-primary" /> : <FileJson className="h-4 w-4 text-muted-foreground" />}
-            {copiedJSON ? 'Copied' : 'Full JSON'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleImport}
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-secondary/35 px-2.5 text-left text-xs text-secondary-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <Upload className="h-4 w-4 text-muted-foreground" />
-            Import JSON
-          </button>
+            return (
+              <button
+                type="button"
+                key={target}
+                className="te-button te-button--center"
+                data-done={isCopied}
+                onClick={() => handleCopy(target, copied)}
+                aria-label={`Copy ${label}`}
+              >
+                {isCopied && <Check aria-hidden="true" />}
+                <span>{isCopied ? 'Copied' : label}</span>
+              </button>
+            )
+          })}
         </div>
+      </div>
 
+      <div className="te-group">
+        <div className="te-group-header">
+          <span className="te-group-label">Import</span>
+        </div>
+        <div className="te-footer">
+          <button type="button" className="te-button" onClick={() => fileInputRef.current?.click()}>
+            <Upload aria-hidden="true" />
+            <span>Import JSON file</span>
+          </button>
+          <a
+            href={creditsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="te-link"
+            aria-label="Credits (opens in a new tab)"
+          >
+            Credits
+            <ArrowUpRight aria-hidden="true" />
+          </a>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json"
+          accept=".json,application/json"
           onChange={handleFileChange}
-          className="hidden"
+          hidden
         />
-      </section>
-
-      <section className="border-t border-border/50 pt-2">
-        <a
-          href={creditsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-9 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <GitFork className="h-3.5 w-3.5" aria-hidden="true" />
-          Credits
-        </a>
-      </section>
-
-      {importError && (
-        <p className="text-xs text-destructive" role="alert">{importError}</p>
-      )}
-      {snapshotMessage && (
-        <p className="text-xs text-muted-foreground" role="status">{snapshotMessage}</p>
-      )}
-    </div>
+        {/* One stable live region, so repeated messages are announced reliably. */}
+        <p className="te-status" data-tone={status?.tone} role="status">
+          {status?.text}
+        </p>
+      </div>
+    </>
   )
 }

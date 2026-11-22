@@ -1,6 +1,13 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react'
 import {
   X,
   RotateCcw,
@@ -9,14 +16,20 @@ import {
   Redo2,
   Shuffle,
   Dices,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
 } from 'lucide-react'
+import './theme-editor-chrome.css'
 import { useTheme } from '../../hooks/useTheme'
-import { THEME_EDITOR_CONFIG, type ThemeAppearance } from '../../lib/theme-config'
+import {
+  THEME_EDITOR_CONFIG,
+  type ThemeAppearance,
+  type ThemeTokenRole,
+} from '../../lib/theme-config'
 import {
   THEME_TOKENS,
   getTokenDefault,
@@ -37,6 +50,7 @@ import {
   createRandomThemeVariation,
   inferThemeAppearance,
 } from '../../lib/theme-randomizer'
+import { resolveCssColor, toRgbString } from './color'
 import FontControl from './FontControl'
 import RangeControl from './RangeControl'
 import ThemeExportImport from './ThemeExportImport'
@@ -68,6 +82,7 @@ const DEFAULT_EXPANDED_SECTIONS: Record<SectionId, boolean> = {
 }
 
 const PRESET_CSS_VARS = [...new Set(PRESETS.flatMap((preset) => Object.keys(preset.overrides)))]
+const PRESET_COLUMNS = 3
 
 function loadFontFamily(fontFamily: string): void {
   const fontName = fontFamily.match(/^['"]?([^'",]+)['"]?/)?.[1]?.trim()
@@ -99,27 +114,25 @@ function themeValuesEqual(first: string, second: string): boolean {
   return first.trim().toLowerCase() === second.trim().toLowerCase()
 }
 
-function getResolvedHostColors(getToken: (cssVar: string) => string): { background: string; text: string } {
-  const fallback = {
-    background: getToken(THEME_EDITOR_CONFIG.roles.background),
-    text: getToken(THEME_EDITOR_CONFIG.roles.text),
-  }
-  if (typeof document === 'undefined' || !document.body) return fallback
+/** A live reference to the host token behind a semantic role. */
+function roleColor(role: ThemeTokenRole): string {
+  return `var(${THEME_EDITOR_CONFIG.roles[role]})`
+}
 
-  const probe = document.createElement('span')
-  probe.style.position = 'fixed'
-  probe.style.visibility = 'hidden'
-  probe.style.pointerEvents = 'none'
-  probe.style.backgroundColor = `var(${THEME_EDITOR_CONFIG.roles.background})`
-  probe.style.color = `var(${THEME_EDITOR_CONFIG.roles.text})`
-  document.body.append(probe)
-  const resolvedStyles = getComputedStyle(probe)
-  const colors = {
-    background: resolvedStyles.backgroundColor || fallback.background,
-    text: resolvedStyles.color || fallback.text,
+/**
+ * Reads the page and text colors as the browser renders them. The result is always
+ * rgb(), so hosts that declare their tokens in oklch() or color-mix() are read correctly.
+ */
+function getResolvedHostColors(getToken: (cssVar: string) => string): { background: string; text: string } {
+  const resolveRole = (role: ThemeTokenRole) => {
+    const resolved = resolveCssColor(roleColor(role))
+    return resolved ? toRgbString(resolved) : getToken(THEME_EDITOR_CONFIG.roles[role])
   }
-  probe.remove()
-  return colors
+
+  return {
+    background: resolveRole('background'),
+    text: resolveRole('text'),
+  }
 }
 
 function getHostAppearance(getToken: (cssVar: string) => string): ThemeAppearance {
@@ -150,52 +163,44 @@ function EditorSection({
   const contentId = `theme-editor-${id}-section`
 
   return (
-    <section className="border-b border-white/10 last:border-b-0">
-      <div className="flex h-9 items-center px-3">
+    <section className="te-section" data-expanded={expanded}>
+      <div className="te-section-header">
         <button
           type="button"
+          className="te-section-toggle"
           onClick={onToggle}
           aria-expanded={expanded}
           aria-controls={contentId}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/30"
         >
-          <ChevronDown
-            aria-hidden="true"
-            className={`h-3.5 w-3.5 flex-none text-white/35 transition-transform duration-150 motion-reduce:transition-none ${
-              expanded ? 'rotate-0' : '-rotate-90'
-            }`}
-          />
-          <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/65">
-            {title}
-          </span>
+          <ChevronRight className="te-chevron" aria-hidden="true" />
+          <span className="te-section-title">{title}</span>
           {modifiedCount > 0 && (
-            <span className="grid h-4 min-w-4 place-items-center rounded bg-white/10 px-1 text-[9px] font-bold tabular-nums text-white/65">
+            <span className="te-count">
               {modifiedCount}
+              <span className="te-sr-only"> changed</span>
             </span>
           )}
         </button>
         {modifiedCount > 0 && onReset && (
           <button
             type="button"
+            className="te-icon-button te-icon-button--sm"
             onClick={onReset}
-            className="grid h-7 w-7 place-items-center rounded-md text-white/35 transition-colors hover:bg-white/[0.07] hover:text-white"
             title={`Reset ${title.toLowerCase()}`}
             aria-label={`Reset ${title.toLowerCase()}`}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw aria-hidden="true" />
           </button>
         )}
       </div>
       <div
         id={contentId}
+        className="te-section-body"
         aria-hidden={!expanded}
         inert={!expanded}
-        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
-          expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-        }`}
       >
-        <div className="min-h-0 overflow-hidden">
-          <div className="px-4 pb-5 pt-2">{children}</div>
+        <div className="te-section-clip">
+          <div className="te-section-content">{children}</div>
         </div>
       </div>
     </section>
@@ -205,13 +210,14 @@ function EditorSection({
 export default function ThemeDrawer() {
   const [open, setOpen] = useState(false)
   const [expandedSections, setExpandedSections] = useState(DEFAULT_EXPANDED_SECTIONS)
-  const [fontSetIndex, setFontSetIndex] = useState(0)
   const [generatedDirection, setGeneratedDirection] = useState<string | null>(null)
   const [generatedStateDirection, setGeneratedStateDirection] = useState<string | null>(null)
-  const theme = useTheme()
-  const popoverRef = useRef<HTMLDivElement>(null)
+  const [usesCommandKey, setUsesCommandKey] = useState(false)
+  // Undo shortcuts belong to the editor only while it is open.
+  const theme = useTheme({ shortcutsEnabled: open })
+  const panelRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const presetRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const colorTokens = getTokensByCategory('color')
   const surfaceTokens = getTokensByCategory('surface')
@@ -244,12 +250,9 @@ export default function ThemeDrawer() {
       themeValuesEqual(theme.getToken(cssVar), value)
     ))
   })
-  const resolvedFontSetIndex = matchingFontSetIndex >= 0
-    ? matchingFontSetIndex
-    : Math.min(fontSetIndex, Math.max(compatibleFontSets.length - 1, 0))
 
   const modifiedCount = THEME_TOKENS.filter((token) => theme.isModified(token.cssVar)).length
-  const sectionModifiedCounts: Record<Exclude<SectionId, 'directions'>, number> = {
+  const sectionModifiedCounts: Record<Exclude<SectionId, 'directions' | 'export'>, number> = {
     palette: colorTokens.filter((token) => theme.isModified(token.cssVar)).length,
     typography: [...fontTokens, ...fontSizeTokens].filter((token) => theme.isModified(token.cssVar)).length,
     surfaces: surfaceTokens.filter((token) => theme.isModified(token.cssVar)).length,
@@ -258,7 +261,14 @@ export default function ThemeDrawer() {
     states: stateTokens.filter((token) => theme.isModified(token.cssVar)).length,
     elevation: shadowTokens.filter((token) => theme.isModified(token.cssVar)).length,
     motion: motionTokens.filter((token) => theme.isModified(token.cssVar)).length,
-    export: modifiedCount,
+  }
+  // The contrast check measures the page again whenever this changes.
+  const appliedRevision = theme.isPreviewingDefaults ? 'original' : theme.exportOverridesAsJSON()
+  const hostSurface = {
+    surfaceColor: roleColor('background'),
+    panelColor: roleColor('panelSurface'),
+    textColor: roleColor('text'),
+    borderColor: roleColor('borderMedium'),
   }
 
   const toggleSection = (section: SectionId) => {
@@ -276,10 +286,10 @@ export default function ThemeDrawer() {
     }
   }, [])
 
-  // Enter the inspector at a predictable control when it opens.
+  // Focus the panel itself on open, so the first Tab lands on its first control.
   useEffect(() => {
     if (!open) return
-    const frame = requestAnimationFrame(() => closeButtonRef.current?.focus())
+    const frame = requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(frame)
   }, [open])
 
@@ -296,6 +306,11 @@ export default function ThemeDrawer() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [closeEditor, open])
 
+  // Shortcut hints name the right modifier key; read after mount to keep server markup stable.
+  useEffect(() => {
+    setUsesCommandKey(/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent))
+  }, [])
+
   // Shuffle handlers
   const shuffleColors = () => {
     const colors = getResolvedHostColors(theme.getToken)
@@ -309,13 +324,42 @@ export default function ThemeDrawer() {
     const fontSet = compatibleFontSets[index]
     if (!fontSet) return
 
-    setFontSetIndex(index)
     loadFontSet(fontSet)
     theme.batchSetTokens(getFontSetOverrides(fontSet, fontTokens))
   }
 
+  // From a custom mix, the arrows start at the ends of the list instead of skipping a set.
+  const stepFontSet = (direction: 1 | -1) => {
+    const count = compatibleFontSets.length
+    if (matchingFontSetIndex < 0) {
+      applyFontSet(direction === 1 ? 0 : count - 1)
+      return
+    }
+    applyFontSet((matchingFontSetIndex + direction + count) % count)
+  }
+
   const applyColorPreset = (index: number) => {
     theme.applyPreset(PRESETS[index].overrides, PRESET_CSS_VARS)
+  }
+
+  // Arrow keys browse the directions, as in any radio group.
+  const handlePresetKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = presetRefs.current.findIndex((element) => element === event.target)
+    if (currentIndex < 0) return
+
+    const lastIndex = PRESETS.length - 1
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowRight') nextIndex = currentIndex === lastIndex ? 0 : currentIndex + 1
+    if (event.key === 'ArrowLeft') nextIndex = currentIndex === 0 ? lastIndex : currentIndex - 1
+    if (event.key === 'ArrowDown') nextIndex = Math.min(lastIndex, currentIndex + PRESET_COLUMNS)
+    if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - PRESET_COLUMNS)
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = lastIndex
+    if (nextIndex === null || nextIndex === currentIndex) return
+
+    event.preventDefault()
+    applyColorPreset(nextIndex)
+    presetRefs.current[nextIndex]?.focus()
   }
 
   const shuffleType = () => {
@@ -348,13 +392,10 @@ export default function ThemeDrawer() {
   const shuffleAll = () => {
     const variation = createRandomThemeVariation({
       getToken: theme.getToken,
-      currentFontSetIndex: resolvedFontSetIndex,
+      currentFontSetIndex: matchingFontSetIndex,
       appearance: getHostAppearance(theme.getToken),
     })
 
-    if (variation.fontSetIndex !== null) {
-      setFontSetIndex(variation.fontSetIndex)
-    }
     fontTokens.forEach((token) => {
       const fontFamily = variation.overrides[token.cssVar]
       if (fontFamily) loadFontFamily(fontFamily)
@@ -364,130 +405,138 @@ export default function ThemeDrawer() {
     theme.batchSetTokens(variation.overrides)
   }
 
+  const undoHint = usesCommandKey ? '⌘Z' : 'Ctrl+Z'
+  const redoHint = usesCommandKey ? '⇧⌘Z' : 'Ctrl+Shift+Z'
+  const compareLabel = theme.isPreviewingDefaults ? 'Show edited theme' : 'Compare with original theme'
+  // One tab stop for the whole group: the selected direction, or the first one.
+  const tabbablePresetIndex = matchingPresetIndex >= 0 ? matchingPresetIndex : 0
+
   return (
     <>
       {/* Keep the host application as the live canvas while the inspector is open. */}
       <button
         type="button"
         ref={triggerRef}
-        onClick={() => setOpen((isOpen) => !isOpen)}
-        className={`fixed right-4 bottom-4 z-[9998] grid h-10 w-10 place-items-center rounded-lg border border-white/10 bg-[#171717] text-white shadow-2xl transition-[opacity,transform,background-color] duration-200 hover:bg-[#222] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-          open
-            ? 'pointer-events-none translate-x-2 opacity-0'
-            : 'translate-x-0 opacity-100'
-        }`}
-        title={open ? 'Close theme editor' : 'Open theme editor'}
-        aria-label={open ? 'Close theme editor' : 'Open theme editor'}
+        className="te-root te-trigger"
+        data-open={open}
+        onClick={() => setOpen(true)}
+        title="Open theme editor"
+        aria-label={modifiedCount > 0
+          ? `Open theme editor, ${modifiedCount} ${modifiedCount === 1 ? 'token' : 'tokens'} changed`
+          : 'Open theme editor'}
         aria-expanded={open}
         aria-controls="theme-editor-panel"
         aria-haspopup="dialog"
       >
-        <Paintbrush className="w-5 h-5" />
-        {modifiedCount > 0 && !open && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center text-[10px] font-bold bg-primary text-primary-foreground rounded-full">
-            {modifiedCount}
-          </span>
+        <Paintbrush aria-hidden="true" />
+        {modifiedCount > 0 && (
+          <span className="te-trigger-badge" aria-hidden="true">{modifiedCount}</span>
         )}
       </button>
 
-      {/* Stable docked inspector shell keeps its chrome independent of host tokens. */}
+      {/* The docked inspector styles itself from theme-editor-chrome.css, never from host tokens. */}
       <div
         id="theme-editor-panel"
-        ref={popoverRef}
+        ref={panelRef}
+        className="te-root te-panel"
+        data-open={open}
         role="dialog"
         aria-labelledby="theme-editor-title"
         aria-hidden={!open}
         inert={!open}
-        className={`fixed top-4 right-4 bottom-4 z-[9998] flex w-[420px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-white/10 bg-[#151515]/95 text-white shadow-[0_24px_80px_rgba(0,0,0,0.55),0_2px_12px_rgba(0,0,0,0.35)] backdrop-blur-2xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
-          open
-            ? 'translate-x-0 opacity-100'
-            : 'pointer-events-none translate-x-[calc(100%+2rem)] opacity-0'
-        }`}
+        tabIndex={-1}
       >
-        {/* Header */}
-        <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 id="theme-editor-title" className="truncate text-[13px] font-semibold tracking-[-0.01em] text-white">Theme Editor</h2>
-            {modifiedCount > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded bg-white/10 px-1.5 text-[10px] font-bold text-white tabular-nums">
-                {modifiedCount}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-0.5">
+        <div className="te-header">
+          <h2 id="theme-editor-title" className="te-title">Theme Editor</h2>
+          {modifiedCount > 0 && (
+            <span className="te-count" title={`${modifiedCount} ${modifiedCount === 1 ? 'token' : 'tokens'} changed`}>
+              {modifiedCount}
+              <span className="te-sr-only"> changed</span>
+            </span>
+          )}
+          <div className="te-toolbar">
             <button
               type="button"
+              className="te-icon-button"
               onClick={theme.undo}
               disabled={!theme.canUndo}
-              className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
-              title="Undo (⌘Z)"
+              title={`Undo (${undoHint})`}
               aria-label="Undo theme change"
             >
-              <Undo2 className="w-4 h-4" />
+              <Undo2 aria-hidden="true" />
             </button>
             <button
               type="button"
+              className="te-icon-button"
               onClick={theme.redo}
               disabled={!theme.canRedo}
-              className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
-              title="Redo (⌘⇧Z)"
+              title={`Redo (${redoHint})`}
               aria-label="Redo theme change"
             >
-              <Redo2 className="w-4 h-4" />
+              <Redo2 aria-hidden="true" />
             </button>
+            <span className="te-toolbar-divider" aria-hidden="true" />
             <button
               type="button"
+              className="te-icon-button"
               onClick={shuffleAll}
-              className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white"
               title={generatedDirection
                 ? `Generate another theme direction. Last: ${generatedDirection}`
                 : 'Generate a complete theme direction'}
               aria-label="Generate a complete theme direction"
             >
-              <Dices className="w-4 h-4" />
+              <Dices aria-hidden="true" />
             </button>
-            <span className="sr-only" aria-live="polite">
+            <span className="te-sr-only" aria-live="polite">
               {generatedDirection ? `Generated theme direction: ${generatedDirection}` : ''}
             </span>
             <button
               type="button"
+              className="te-icon-button"
               onClick={theme.togglePreviewDefaults}
               disabled={!theme.hasAnyModification}
               aria-pressed={theme.isPreviewingDefaults}
-              className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-25"
-              title={theme.isPreviewingDefaults ? 'Show edited theme' : 'Compare with original theme'}
-              aria-label={theme.isPreviewingDefaults ? 'Show edited theme' : 'Compare with original theme'}
+              title={compareLabel}
+              aria-label="Compare with original theme"
             >
               {theme.isPreviewingDefaults
-                ? <EyeOff className="h-4 w-4" />
-                : <Eye className="h-4 w-4" />}
+                ? <EyeOff aria-hidden="true" />
+                : <Eye aria-hidden="true" />}
             </button>
-            {theme.hasAnyModification && (
-              <button
-                type="button"
-                onClick={theme.resetAll}
-                className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white"
-                title="Reset all tokens"
-                aria-label="Reset all theme tokens"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            )}
             <button
               type="button"
-              ref={closeButtonRef}
+              className="te-icon-button"
+              onClick={theme.resetAll}
+              disabled={!theme.hasAnyModification}
+              title="Reset all tokens"
+              aria-label="Reset all theme tokens"
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+            <span className="te-toolbar-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="te-icon-button"
               onClick={() => closeEditor(true)}
-              className="grid h-8 w-8 place-items-center rounded-md text-white/45 transition-colors hover:bg-white/[0.07] hover:text-white"
-              title="Close"
+              title="Close (Esc)"
               aria-label="Close theme editor"
             >
-              <X className="w-4 h-4" />
+              <X aria-hidden="true" />
             </button>
           </div>
         </div>
 
+        {theme.isPreviewingDefaults && (
+          <div className="te-notice" role="status">
+            Showing the original theme
+            <button type="button" className="te-text-button" onClick={theme.togglePreviewDefaults}>
+              Show edits
+            </button>
+          </div>
+        )}
+
         {/* One continuous inspector replaces mode-switching tabs. */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="te-scroll">
           {(colorTokens.length > 0 || compatibleFontSets.length > 0) && (
             <EditorSection
               id="directions"
@@ -496,14 +545,19 @@ export default function ThemeDrawer() {
               onToggle={() => toggleSection('directions')}
             >
               {colorTokens.length > 0 && (
-                <>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-white/40">Color system</span>
-                    <span className="text-[9px] text-white/35">
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label" id="theme-editor-color-direction">Color direction</span>
+                    <span className="te-group-meta">
                       {matchingPresetIndex >= 0 ? PRESETS[matchingPresetIndex].name : 'Custom'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div
+                    className="te-presets"
+                    role="radiogroup"
+                    aria-labelledby="theme-editor-color-direction"
+                    onKeyDown={handlePresetKeyDown}
+                  >
                     {PRESETS.map((preset, index) => {
                       const isSelected = matchingPresetIndex === index
 
@@ -511,82 +565,83 @@ export default function ThemeDrawer() {
                         <button
                           type="button"
                           key={preset.name}
+                          ref={(element) => {
+                            presetRefs.current[index] = element
+                          }}
+                          className="te-preset"
+                          role="radio"
+                          aria-checked={isSelected}
+                          tabIndex={index === tabbablePresetIndex ? 0 : -1}
                           onClick={() => applyColorPreset(index)}
-                          aria-label={`Use ${preset.name} color direction`}
-                          aria-pressed={isSelected}
-                          className={`group min-w-0 rounded-md border p-1 text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                            isSelected
-                              ? 'border-white/80 bg-white/[0.08] shadow-[0_0_0_1px_rgba(255,255,255,0.35)]'
-                              : 'border-white/10 bg-white/[0.025] hover:border-white/25 hover:bg-white/[0.05]'
-                          }`}
                         >
                           <span
-                            className="relative block h-12 overflow-hidden rounded-[4px] border border-black/20"
+                            className="te-preset-art"
                             style={{ backgroundColor: preset.dot }}
                             aria-hidden="true"
                           >
-                            <span className="absolute inset-x-0 bottom-0 h-5 bg-black/70" />
-                            <span className="absolute right-2 top-2 h-5 w-5 rounded-full border border-white/25 bg-white/20" />
-                            <span className="absolute bottom-2 left-2 h-1 w-8 rounded-full bg-white/85" />
+                            <span className="te-preset-art-band" />
+                            <span className="te-preset-art-dot" />
+                            <span className="te-preset-art-line" />
                           </span>
-                          <span className="block truncate px-1 pb-0.5 pt-1.5 text-[9px] font-medium text-white/65 group-hover:text-white/90">
-                            {preset.name}
+                          <span className="te-preset-name">
+                            <span>{preset.name}</span>
+                            {isSelected && <Check aria-hidden="true" />}
                           </span>
                         </button>
                       )
                     })}
                   </div>
-                </>
+                </div>
               )}
               {compatibleFontSets.length > 0 && (
-                <div className={`${colorTokens.length > 0 ? 'mt-4 border-t border-white/10 pt-3' : ''}`}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-white/40">Font set</span>
-                    <span className="text-[9px] tabular-nums text-white/35">
-                      {resolvedFontSetIndex + 1} / {compatibleFontSets.length}
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Font set</span>
+                    <span className="te-group-meta">
+                      {matchingFontSetIndex >= 0
+                        ? `${matchingFontSetIndex + 1} of ${compatibleFontSets.length}`
+                        : `Custom, ${compatibleFontSets.length} sets available`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="te-stepper-field">
                     <button
                       type="button"
-                      onClick={() => {
-                        const previous = (resolvedFontSetIndex - 1 + compatibleFontSets.length) % compatibleFontSets.length
-                        applyFontSet(previous)
-                      }}
-                      className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-popover hover:text-foreground"
+                      className="te-icon-button"
+                      onClick={() => stepFontSet(-1)}
                       title="Previous font set"
                       aria-label="Previous font set"
                     >
-                      <ChevronLeft className="h-4 w-4" />
+                      <ChevronLeft aria-hidden="true" />
                     </button>
-                    <div className="relative flex min-w-0 flex-1 items-center rounded-md border border-border bg-popover focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
+                    <div className="te-select">
                       <select
                         aria-label="Font set"
                         value={matchingFontSetIndex >= 0 ? matchingFontSetIndex : ''}
                         onChange={(event) => applyFontSet(Number(event.target.value))}
-                        className="h-8 min-w-0 flex-1 appearance-none bg-transparent px-3 pr-8 text-xs font-medium text-secondary-foreground outline-none"
                       >
                         {matchingFontSetIndex < 0 && <option value="" disabled>Custom set</option>}
                         {compatibleFontSets.map((fontSet, index) => (
                           <option key={fontSet.name} value={index}>{fontSet.name}</option>
                         ))}
                       </select>
-                      <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                      <ChevronDown aria-hidden="true" />
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        const next = (resolvedFontSetIndex + 1) % compatibleFontSets.length
-                        applyFontSet(next)
-                      }}
-                      className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-popover hover:text-foreground"
+                      className="te-icon-button"
+                      onClick={() => stepFontSet(1)}
                       title="Next font set"
                       aria-label="Next font set"
                     >
-                      <ChevronRight className="h-4 w-4" />
+                      <ChevronRight aria-hidden="true" />
                     </button>
                   </div>
                 </div>
+              )}
+              {generatedDirection && (
+                <p className="te-hint" title={generatedDirection}>
+                  Last generated: {generatedDirection}
+                </p>
               )}
             </EditorSection>
           )}
@@ -600,25 +655,27 @@ export default function ThemeDrawer() {
               onToggle={() => toggleSection('palette')}
               onReset={() => resetTokenGroup(colorTokens)}
             >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Color tokens</span>
-                <button
-                  type="button"
-                  onClick={shuffleColors}
-                  className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-                  title="Randomize colors"
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  Shuffle
-                </button>
+              <div className="te-group">
+                <div className="te-group-header">
+                  <span className="te-group-label">Accent family</span>
+                  <button
+                    type="button"
+                    className="te-text-button"
+                    onClick={shuffleColors}
+                    title="Generate a new accent family"
+                  >
+                    <Shuffle aria-hidden="true" />
+                    Shuffle
+                  </button>
+                </div>
+                <TokenControlList
+                  tokens={colorTokens}
+                  getValue={theme.getToken}
+                  isModified={theme.isModified}
+                  onChange={theme.setToken}
+                  onReset={theme.resetToken}
+                />
               </div>
-              <TokenControlList
-                tokens={colorTokens}
-                getValue={theme.getToken}
-                isModified={theme.isModified}
-                onChange={theme.setToken}
-                onReset={theme.resetToken}
-              />
             </EditorSection>
           )}
 
@@ -632,47 +689,45 @@ export default function ThemeDrawer() {
               onReset={() => resetTokenGroup([...fontTokens, ...fontSizeTokens])}
             >
               {fontTokens.length > 0 && (
-                <>
-                  <div className="mb-2 flex min-h-9 items-center justify-between">
-                    <div>
-                      <div className="text-xs font-medium text-muted-foreground">Font families</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        Choose from {availableGoogleFontCount} compatible Google fonts or type any name.
-                      </div>
-                    </div>
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Font families</span>
                     <button
                       type="button"
+                      className="te-text-button"
                       onClick={shuffleType}
-                      className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-                      title="Randomize all font roles"
+                      title="Shuffle every font role"
                     >
-                      <Shuffle className="h-3.5 w-3.5" />
+                      <Shuffle aria-hidden="true" />
                       Shuffle all
                     </button>
                   </div>
-                  <div className="space-y-4 pb-4">
-                    {fontTokens.map((token) => {
-                      const options = fontOptionsByCssVar.get(token.cssVar) ?? []
-                      return (
-                        <FontControl
-                          key={token.cssVar}
-                          token={token}
-                          value={theme.getToken(token.cssVar)}
-                          options={options}
-                          modified={theme.isModified(token.cssVar)}
-                          onChange={(value) => theme.setToken(token.cssVar, value)}
-                          onReset={() => theme.resetToken(token.cssVar)}
-                          onShuffle={() => shuffleFont(token.cssVar, options)}
-                        />
-                      )
-                    })}
-                  </div>
-                </>
+                  <p className="te-hint te-hint--before">
+                    {availableGoogleFontCount} Google fonts in the menus. Type any other Google Font name to load it.
+                  </p>
+                  {fontTokens.map((token) => {
+                    const options = fontOptionsByCssVar.get(token.cssVar) ?? []
+                    return (
+                      <FontControl
+                        key={token.cssVar}
+                        token={token}
+                        value={theme.getToken(token.cssVar)}
+                        options={options}
+                        modified={theme.isModified(token.cssVar)}
+                        onChange={(value) => theme.setToken(token.cssVar, value)}
+                        onReset={() => theme.resetToken(token.cssVar)}
+                        onShuffle={() => shuffleFont(token.cssVar, options)}
+                      />
+                    )
+                  })}
+                </div>
               )}
               {fontSizeTokens.length > 0 && (
-                <div className={`${fontTokens.length > 0 ? 'border-t border-border/50 pt-2' : ''}`}>
-                  <div className="mb-1 text-xs font-medium text-muted-foreground">Font sizes</div>
-                  <div className="space-y-1">
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Font sizes</span>
+                  </div>
+                  <div className="te-rows">
                     {fontSizeTokens.map((token) => (
                       <RangeControl
                         key={token.cssVar}
@@ -705,7 +760,6 @@ export default function ThemeDrawer() {
               onToggle={() => toggleSection('surfaces')}
               onReset={() => resetTokenGroup(surfaceTokens)}
             >
-              <div className="mb-2 text-xs font-medium text-muted-foreground">Semantic surfaces</div>
               <TokenControlList
                 tokens={surfaceTokens}
                 getValue={theme.getToken}
@@ -714,31 +768,33 @@ export default function ThemeDrawer() {
                 onReset={theme.resetToken}
               />
               <ContrastDiagnostics
+                surface={roleColor('background')}
+                revision={appliedRevision}
                 pairs={[
                   {
                     label: 'Primary on page',
-                    foreground: theme.getToken(THEME_EDITOR_CONFIG.roles.text),
-                    background: theme.getToken(THEME_EDITOR_CONFIG.roles.background),
+                    foreground: roleColor('text'),
+                    background: roleColor('background'),
                   },
                   {
                     label: 'Primary on panel',
-                    foreground: theme.getToken(THEME_EDITOR_CONFIG.roles.text),
-                    background: theme.getToken(THEME_EDITOR_CONFIG.roles.panelSurface),
+                    foreground: roleColor('text'),
+                    background: roleColor('panelSurface'),
                   },
                   {
                     label: 'Accent text on page',
-                    foreground: theme.getToken(THEME_EDITOR_CONFIG.roles.accentText),
-                    background: theme.getToken(THEME_EDITOR_CONFIG.roles.background),
+                    foreground: roleColor('accentText'),
+                    background: roleColor('background'),
                   },
                   {
                     label: 'Foreground on accent',
-                    foreground: theme.getToken(THEME_EDITOR_CONFIG.roles.accentInk),
-                    background: theme.getToken(THEME_EDITOR_CONFIG.roles.accent),
+                    foreground: roleColor('accentInk'),
+                    background: roleColor('accent'),
                   },
                   {
                     label: 'Accent text on container',
-                    foreground: theme.getToken(THEME_EDITOR_CONFIG.roles.accentText),
-                    background: theme.getToken(THEME_EDITOR_CONFIG.roles.accentContainer),
+                    foreground: roleColor('accentText'),
+                    background: roleColor('accentContainer'),
                   },
                 ]}
               />
@@ -754,44 +810,48 @@ export default function ThemeDrawer() {
               onToggle={() => toggleSection('shape')}
               onReset={() => resetTokenGroup([...radiusTokens, ...spacingTokens, ...borderTokens])}
             >
-              <div className="space-y-3">
-                {radiusTokens.length > 0 && (
-                  <section>
-                    <div className="mb-1 text-xs font-medium text-muted-foreground">Corner radii</div>
-                    <TokenControlList
-                      tokens={radiusTokens}
-                      getValue={theme.getToken}
-                      isModified={theme.isModified}
-                      onChange={theme.setToken}
-                      onReset={theme.resetToken}
-                    />
-                  </section>
-                )}
-                {spacingTokens.length > 0 && (
-                  <section className="border-t border-border/50 pt-2">
-                    <div className="mb-1 text-xs font-medium text-muted-foreground">Density</div>
-                    <TokenControlList
-                      tokens={spacingTokens}
-                      getValue={theme.getToken}
-                      isModified={theme.isModified}
-                      onChange={theme.setToken}
-                      onReset={theme.resetToken}
-                    />
-                  </section>
-                )}
-                {borderTokens.length > 0 && (
-                  <section className="border-t border-border/50 pt-2">
-                    <div className="mb-1 text-xs font-medium text-muted-foreground">Borders</div>
-                    <TokenControlList
-                      tokens={borderTokens}
-                      getValue={theme.getToken}
-                      isModified={theme.isModified}
-                      onChange={theme.setToken}
-                      onReset={theme.resetToken}
-                    />
-                  </section>
-                )}
-              </div>
+              {radiusTokens.length > 0 && (
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Corner radii</span>
+                  </div>
+                  <TokenControlList
+                    tokens={radiusTokens}
+                    getValue={theme.getToken}
+                    isModified={theme.isModified}
+                    onChange={theme.setToken}
+                    onReset={theme.resetToken}
+                  />
+                </div>
+              )}
+              {spacingTokens.length > 0 && (
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Density</span>
+                  </div>
+                  <TokenControlList
+                    tokens={spacingTokens}
+                    getValue={theme.getToken}
+                    isModified={theme.isModified}
+                    onChange={theme.setToken}
+                    onReset={theme.resetToken}
+                  />
+                </div>
+              )}
+              {borderTokens.length > 0 && (
+                <div className="te-group">
+                  <div className="te-group-header">
+                    <span className="te-group-label">Borders</span>
+                  </div>
+                  <TokenControlList
+                    tokens={borderTokens}
+                    getValue={theme.getToken}
+                    isModified={theme.isModified}
+                    onChange={theme.setToken}
+                    onReset={theme.resetToken}
+                  />
+                </div>
+              )}
             </EditorSection>
           )}
 
@@ -804,31 +864,34 @@ export default function ThemeDrawer() {
               onToggle={() => toggleSection('states')}
               onReset={() => resetTokenGroup(stateTokens)}
             >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Interaction tokens</span>
-                <button
-                  type="button"
-                  onClick={shuffleStates}
-                  className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-                  title={generatedStateDirection
-                    ? `Generate another state direction. Last: ${generatedStateDirection}`
-                    : 'Generate states from the current theme'}
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  Shuffle
-                </button>
+              <div className="te-group">
+                <div className="te-group-header">
+                  <span className="te-group-label">State surfaces</span>
+                  <button
+                    type="button"
+                    className="te-text-button"
+                    onClick={shuffleStates}
+                    title={generatedStateDirection
+                      ? `Generate another state direction. Last: ${generatedStateDirection}`
+                      : 'Generate states from the current theme'}
+                  >
+                    <Shuffle aria-hidden="true" />
+                    Shuffle
+                  </button>
+                </div>
+                <TokenControlList
+                  tokens={stateTokens}
+                  getValue={theme.getToken}
+                  isModified={theme.isModified}
+                  onChange={theme.setToken}
+                  onReset={theme.resetToken}
+                />
               </div>
-              <TokenControlList
-                tokens={stateTokens}
-                getValue={theme.getToken}
-                isModified={theme.isModified}
-                onChange={theme.setToken}
-                onReset={theme.resetToken}
-              />
               <StatePreview
-                hoverColor={theme.getToken(THEME_EDITOR_CONFIG.roles.hoverSurface)}
-                activeColor={theme.getToken(THEME_EDITOR_CONFIG.roles.activeSurface)}
-                accentColor={theme.getToken(THEME_EDITOR_CONFIG.roles.accent)}
+                {...hostSurface}
+                hoverColor={roleColor('hoverSurface')}
+                activeColor={roleColor('activeSurface')}
+                accentColor={roleColor('accent')}
               />
             </EditorSection>
           )}
@@ -869,9 +932,10 @@ export default function ThemeDrawer() {
                 onReset={theme.resetToken}
               />
               <MotionPreview
+                {...hostSurface}
                 duration={theme.getToken(THEME_EDITOR_CONFIG.roles.durationUi)}
                 distance={theme.getToken(THEME_EDITOR_CONFIG.roles.motionDistance)}
-                shadow={theme.getToken(THEME_EDITOR_CONFIG.roles.shadowHeavy)}
+                shadow={roleColor('shadowHeavy')}
               />
             </EditorSection>
           )}
@@ -880,7 +944,6 @@ export default function ThemeDrawer() {
             id="export"
             title="Export"
             expanded={expandedSections.export}
-            modifiedCount={sectionModifiedCounts.export}
             onToggle={() => toggleSection('export')}
           >
             <ThemeExportImport
@@ -892,6 +955,7 @@ export default function ThemeDrawer() {
               importFromJSON={theme.importFromJSON}
               saveSnapshot={theme.saveSnapshot}
               restoreSnapshot={theme.restoreSnapshot}
+              hasSnapshot={theme.hasSnapshot}
             />
           </EditorSection>
         </div>

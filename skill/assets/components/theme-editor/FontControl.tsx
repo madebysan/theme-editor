@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
-import { ChevronDown, RotateCcw, Shuffle } from 'lucide-react'
+import { useEffect, useId } from 'react'
+import { ChevronDown, Shuffle } from 'lucide-react'
 import type { ThemeToken } from '../../lib/theme-defaults'
 import { THEME_EDITOR_CONFIG } from '../../lib/theme-config'
 import { loadGoogleFont } from '../../lib/theme-presets'
+import { ResetButton, getTokenTitle } from './controls'
 
 interface FontControlProps {
   token: ThemeToken
@@ -45,6 +46,7 @@ export default function FontControl({
   onReset,
   onShuffle,
 }: FontControlProps) {
+  const inputId = useId()
   const selectedOption = options.includes(value) ? value : ''
 
   // Debouncing avoids requesting a partial font name on every keystroke.
@@ -57,58 +59,48 @@ export default function FontControl({
   }, [value])
 
   return (
-    <div className="py-1.5">
-      <div className="mb-1 flex items-center gap-2">
-        <div className="text-xs font-medium text-foreground">{token.label}</div>
-        {modified && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="grid h-6 w-6 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-            title="Reset to default"
-            aria-label={`Reset ${token.label}`}
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        )}
+    <div className="te-font">
+      <div className="te-row">
+        <label htmlFor={inputId} className="te-row-label" title={getTokenTitle(token)}>
+          {token.label}
+        </label>
+        {modified && <ResetButton label={token.label} defaultValue={token.defaultValue} onReset={onReset} />}
         <button
           type="button"
+          className="te-icon-button te-icon-button--sm"
           onClick={onShuffle}
-          className="ml-auto flex min-h-7 items-center gap-1 px-1.5 text-[10px] text-muted-foreground transition-colors hover:text-primary"
-          title={`Randomize ${token.label.toLowerCase()}`}
+          title={`Shuffle ${token.label.toLowerCase()}`}
           aria-label={`Shuffle ${token.label}`}
         >
-          <Shuffle className="h-3.5 w-3.5" />
-          Shuffle
+          <Shuffle aria-hidden="true" />
         </button>
       </div>
-      <div className="flex">
+      <div className="te-combo">
         <input
+          id={inputId}
           type="text"
-          aria-label={token.label}
+          className="te-combo-input"
           value={value}
+          title={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-8 min-w-0 flex-1 rounded-l-md border border-border bg-popover px-2 font-mono text-xs text-foreground transition-colors focus:z-10 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
           spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="off"
           placeholder="Type any Google Font"
         />
-        <div
-          className="relative grid h-8 w-9 flex-shrink-0 place-items-center rounded-r-md border border-l-0 border-border bg-secondary/40 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-within:z-10 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30"
-          title={`Choose from ${options.length} font stacks`}
-        >
+        <span className="te-combo-menu" title={`Choose from ${options.length} font stacks`}>
           <select
             aria-label={`Choose ${token.label}`}
             value={selectedOption}
             onChange={(event) => onChange(event.target.value)}
-            className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
           >
             {!selectedOption && <option value="" disabled>Custom font</option>}
             {options.map((option) => (
               <option key={option} value={option}>{getFontOptionLabel(option)}</option>
             ))}
           </select>
-          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-        </div>
+          <ChevronDown aria-hidden="true" />
+        </span>
       </div>
     </div>
   )

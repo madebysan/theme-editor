@@ -1,0 +1,1243 @@
+/*
+ * Theme Editor inspector chrome.
+ *
+ * Every rule is scoped to .te-root and uses private --te-* values, so the inspector
+ * keeps its own colors, type and shape while it edits the host's tokens. Host tokens
+ * appear in three places only, where showing them is the point: color swatches,
+ * contrast samples and the .te-canvas previews.
+ */
+
+.te-root {
+  --te-bg: #161616;
+  --te-bg-inset: #0e0e0e;
+  --te-fill: rgb(255 255 255 / 0.06);
+  --te-fill-hover: rgb(255 255 255 / 0.1);
+  --te-fill-active: rgb(255 255 255 / 0.14);
+  --te-line: rgb(255 255 255 / 0.09);
+  --te-line-strong: rgb(255 255 255 / 0.17);
+  --te-text: rgb(255 255 255 / 0.93);
+  --te-text-2: rgb(255 255 255 / 0.66);
+  --te-text-3: rgb(255 255 255 / 0.5);
+  --te-accent: #f2f2f2;
+  --te-accent-ink: #141414;
+  --te-focus: #7ab4ff;
+  --te-pass: #6fd69b;
+  --te-warn: #f0b561;
+  --te-fail: #ff8577;
+  --te-radius-sm: 4px;
+  --te-radius: 6px;
+  --te-radius-lg: 12px;
+  --te-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --te-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --te-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color: var(--te-text);
+  color-scheme: dark;
+  font-family: var(--te-font);
+  font-feature-settings: normal;
+  font-size: 12px;
+  font-size-adjust: none;
+  font-style: normal;
+  font-variant-numeric: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.35;
+  text-align: start;
+  text-transform: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Scoped reset: host element styles stop at the inspector ---------- */
+
+.te-root,
+.te-root *,
+.te-root *::before,
+.te-root *::after {
+  box-sizing: border-box;
+}
+
+.te-root :where(button, input, select) {
+  margin: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.te-root :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.te-root :where(h2, h3, p) {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.te-root :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.te-root :where(svg) {
+  display: block;
+  flex: none;
+}
+
+.te-root :where(button, a, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--te-focus);
+  outline-offset: 1px;
+}
+
+.te-root .te-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Trigger ---------- */
+
+.te-root.te-trigger {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9998;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--te-line-strong);
+  border-radius: 10px;
+  background: var(--te-bg);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.35),
+    0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  transition:
+    opacity 180ms ease,
+    transform 180ms var(--te-ease),
+    background-color 120ms ease,
+    visibility 0s;
+}
+
+.te-root.te-trigger svg {
+  width: 18px;
+  height: 18px;
+}
+
+.te-root.te-trigger:hover {
+  background: #242424;
+}
+
+.te-root.te-trigger:active {
+  transform: scale(0.96);
+}
+
+.te-root.te-trigger:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Hidden while the panel is open, and out of the tab order once the fade ends. */
+.te-root.te-trigger[data-open='true'] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(8px);
+  visibility: hidden;
+  transition:
+    opacity 180ms ease,
+    transform 180ms var(--te-ease),
+    visibility 0s linear 180ms;
+}
+
+.te-root .te-trigger-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--te-accent);
+  box-shadow: 0 0 0 2px var(--te-bg);
+  color: var(--te-accent-ink);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* ---------- Panel ---------- */
+
+.te-root.te-panel {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9998;
+  display: flex;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--te-line-strong);
+  border-radius: var(--te-radius-lg);
+  background: var(--te-bg);
+  box-shadow:
+    0 24px 80px rgb(0 0 0 / 0.5),
+    0 2px 12px rgb(0 0 0 / 0.3);
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms var(--te-ease),
+    visibility 0s;
+}
+
+.te-root.te-panel[data-open='false'] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + 32px));
+  visibility: hidden;
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms var(--te-ease),
+    visibility 0s linear 200ms;
+}
+
+/* The panel takes focus on open so Tab starts at its first control. */
+.te-root.te-panel:focus {
+  outline: none;
+}
+
+.te-root .te-header {
+  display: flex;
+  height: 48px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te-root .te-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-root .te-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.te-root .te-toolbar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--te-line-strong);
+}
+
+.te-root .te-notice {
+  display: flex;
+  min-height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--te-line);
+  background: rgb(240 181 97 / 0.12);
+  color: #f6cf97;
+  font-weight: 500;
+}
+
+.te-root .te-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Keeps a focused control clear of the pinned section title when the list scrolls to it. */
+  scroll-padding-block: 44px 12px;
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- Buttons ---------- */
+
+.te-root .te-icon-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--te-radius);
+  color: var(--te-text-2);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.te-root .te-icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.te-root .te-icon-button:hover:not(:disabled) {
+  background: var(--te-fill-hover);
+  color: var(--te-text);
+}
+
+.te-root .te-icon-button:active:not(:disabled),
+.te-root .te-icon-button[aria-pressed='true'] {
+  background: var(--te-fill-active);
+  color: var(--te-text);
+}
+
+.te-root .te-icon-button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.te-root .te-icon-button--sm {
+  width: 24px;
+  height: 24px;
+}
+
+.te-root .te-icon-button--sm svg {
+  width: 13px;
+  height: 13px;
+}
+
+.te-root .te-text-button {
+  display: inline-flex;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: var(--te-radius);
+  background: var(--te-fill);
+  color: var(--te-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.te-root .te-text-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.te-root .te-text-button:hover {
+  background: var(--te-fill-hover);
+  color: var(--te-text);
+}
+
+.te-root .te-text-button:active {
+  background: var(--te-fill-active);
+}
+
+.te-root .te-button {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--te-radius);
+  background: var(--te-fill);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 120ms ease;
+}
+
+.te-root .te-button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--te-text-3);
+}
+
+.te-root .te-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-root .te-button--center {
+  justify-content: center;
+  gap: 6px;
+}
+
+.te-root .te-button:hover:not(:disabled) {
+  background: var(--te-fill-hover);
+}
+
+.te-root .te-button:active:not(:disabled) {
+  background: var(--te-fill-active);
+}
+
+.te-root .te-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.te-root .te-button[data-done='true'] svg {
+  color: var(--te-pass);
+}
+
+.te-root .te-button-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.te-root .te-button-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.te-root .te-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 16px;
+  flex: none;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--te-fill-active);
+  color: var(--te-text);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* ---------- Sections ---------- */
+
+.te-root .te-section {
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te-root .te-section:last-child {
+  border-bottom: 0;
+}
+
+/* The title stays in view while its own section scrolls past. */
+.te-root .te-section-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  height: 36px;
+  align-items: center;
+  padding-right: 12px;
+  background: var(--te-bg);
+}
+
+.te-root .te-section-toggle {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  color: var(--te-text-2);
+  transition: color 120ms ease;
+}
+
+.te-root .te-section-toggle:hover,
+.te-root .te-section[data-expanded='true'] .te-section-toggle {
+  color: var(--te-text);
+}
+
+.te-root .te-section-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.te-root .te-chevron {
+  width: 12px;
+  height: 12px;
+  color: var(--te-text-3);
+  transition: transform 160ms var(--te-ease);
+}
+
+.te-root .te-section[data-expanded='true'] .te-chevron {
+  transform: rotate(90deg);
+}
+
+.te-root .te-section-title {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.te-root .te-section-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms var(--te-ease),
+    opacity 160ms ease;
+}
+
+.te-root .te-section[data-expanded='true'] .te-section-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.te-root .te-section-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Side padding leaves room for focus rings inside the clipped area. */
+.te-root .te-section-content {
+  display: grid;
+  /* minmax(0, …) lets long labels truncate instead of widening the column. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 2px 16px 18px;
+}
+
+.te-root .te-group {
+  min-width: 0;
+}
+
+.te-root .te-group-header {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.te-root .te-group-label {
+  color: var(--te-text-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.te-root .te-group-meta {
+  overflow: hidden;
+  color: var(--te-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-root .te-hint {
+  color: var(--te-text-3);
+  font-size: 11px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.te-root .te-hint--after {
+  margin-top: 8px;
+}
+
+.te-root .te-hint--before {
+  margin: -2px 0 8px;
+}
+
+/* ---------- Token rows ---------- */
+
+.te-root .te-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.te-root .te-row {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+}
+
+.te-root .te-row-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A dotted underline marks labels that carry a description in their tooltip. */
+.te-root .te-row-label[data-described='true'] {
+  cursor: help;
+  text-decoration: underline dotted rgb(255 255 255 / 0.3);
+  text-underline-offset: 3px;
+}
+
+.te-root .te-swatch {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 5px;
+  background-color: #fff;
+  background-image: conic-gradient(#c4c4c4 25%, transparent 0 50%, #c4c4c4 0 75%, transparent 0);
+  background-size: 8px 8px;
+}
+
+.te-root .te-swatch-color {
+  position: absolute;
+  inset: 0;
+}
+
+.te-root .te-swatch::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  content: '';
+  pointer-events: none;
+  transition: box-shadow 120ms ease;
+}
+
+.te-root .te-swatch:hover::after {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+}
+
+.te-root .te-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.te-root .te-swatch:focus-within {
+  outline: 2px solid var(--te-focus);
+  outline-offset: 2px;
+}
+
+.te-root .te-field {
+  height: 26px;
+  min-width: 0;
+  flex: none;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--te-radius);
+  background: var(--te-fill);
+  color: var(--te-text-2);
+  font-family: var(--te-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.te-root .te-field:hover {
+  background: var(--te-fill-hover);
+}
+
+.te-root .te-field:focus-visible {
+  background: var(--te-bg-inset);
+  color: var(--te-text);
+  outline-offset: -1px;
+}
+
+.te-root .te-field[data-modified='true'] {
+  color: var(--te-text);
+}
+
+.te-root .te-field[aria-invalid='true'] {
+  outline: 1px solid var(--te-fail);
+  outline-offset: -1px;
+}
+
+.te-root .te-field--hex {
+  width: 78px;
+  text-transform: uppercase;
+}
+
+.te-root .te-field--css {
+  width: 188px;
+}
+
+.te-root .te-field--wide {
+  width: 100%;
+  flex: 1;
+}
+
+/* ---------- Range ---------- */
+
+.te-root .te-range-row {
+  padding-bottom: 4px;
+}
+
+.te-root .te-stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.te-root .te-stepper-value {
+  min-width: 46px;
+  color: var(--te-text-2);
+  font-family: var(--te-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.te-root .te-stepper-value[data-modified='true'] {
+  color: var(--te-text);
+}
+
+.te-root .te-range {
+  display: block;
+  width: 100%;
+  height: 18px;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.te-root .te-range:focus-visible {
+  outline: none;
+}
+
+.te-root .te-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--te-accent) var(--te-range-progress, 0%),
+    var(--te-line-strong) var(--te-range-progress, 0%)
+  );
+}
+
+.te-root .te-range::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(0 0 0 / 0.2);
+  transition: transform 120ms var(--te-ease);
+}
+
+.te-root .te-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.te-root .te-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--te-focus);
+  outline-offset: 2px;
+}
+
+.te-root .te-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--te-line-strong);
+}
+
+.te-root .te-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--te-accent);
+}
+
+.te-root .te-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.te-root .te-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--te-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Font role and select fields ---------- */
+
+.te-root .te-font + .te-font {
+  margin-top: 8px;
+}
+
+.te-root .te-combo,
+.te-root .te-select {
+  position: relative;
+  display: flex;
+  height: 30px;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--te-radius);
+  background: var(--te-fill);
+  transition: background-color 120ms ease;
+}
+
+.te-root .te-select {
+  flex: 1;
+}
+
+.te-root .te-combo:hover,
+.te-root .te-select:hover {
+  background: var(--te-fill-hover);
+}
+
+.te-root .te-combo:focus-within,
+.te-root .te-select:focus-within {
+  outline: 2px solid var(--te-focus);
+  outline-offset: -1px;
+}
+
+.te-root .te-combo-input {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  font-family: var(--te-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.te-root .te-combo-input:focus-visible,
+.te-root .te-combo-menu select:focus-visible,
+.te-root .te-select select:focus-visible {
+  outline: none;
+}
+
+.te-root .te-combo-input::placeholder {
+  color: var(--te-text-3);
+}
+
+.te-root .te-combo-menu {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 100%;
+  flex: none;
+  place-items: center;
+  border-left: 1px solid var(--te-line);
+  border-radius: 0 var(--te-radius) var(--te-radius) 0;
+  color: var(--te-text-2);
+}
+
+.te-root .te-combo-menu:hover,
+.te-root .te-combo-menu:focus-within {
+  background: var(--te-fill-hover);
+  color: var(--te-text);
+}
+
+.te-root .te-combo-menu svg {
+  width: 13px;
+  height: 13px;
+}
+
+.te-root .te-combo-menu select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.te-root .te-select select {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  padding: 0 30px 0 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.te-root .te-select svg {
+  position: absolute;
+  right: 9px;
+  width: 13px;
+  height: 13px;
+  color: var(--te-text-2);
+  pointer-events: none;
+}
+
+.te-root .te-stepper-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------- Color directions ---------- */
+
+.te-root .te-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.te-root .te-preset {
+  display: block;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--te-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.025);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.te-root .te-preset:hover {
+  border-color: var(--te-line-strong);
+  background: var(--te-fill);
+}
+
+.te-root .te-preset[aria-checked='true'] {
+  border-color: var(--te-accent);
+  background: var(--te-fill-hover);
+  box-shadow: 0 0 0 1px var(--te-accent);
+}
+
+.te-root .te-preset:focus-visible {
+  outline-offset: 3px;
+}
+
+.te-root .te-preset-art {
+  position: relative;
+  display: block;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.te-root .te-preset-art-band {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+  background: rgb(0 0 0 / 0.7);
+}
+
+.te-root .te-preset-art-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.te-root .te-preset-art-line {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  width: 30px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+}
+
+.te-root .te-preset-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px 2px;
+  color: var(--te-text-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.te-root .te-preset-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-root .te-preset-name svg {
+  width: 11px;
+  height: 11px;
+}
+
+.te-root .te-preset:hover .te-preset-name,
+.te-root .te-preset[aria-checked='true'] .te-preset-name {
+  color: var(--te-text);
+}
+
+/* ---------- Contrast ---------- */
+
+.te-root .te-contrast {
+  display: grid;
+  gap: 2px;
+}
+
+.te-root .te-contrast-row {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.te-root .te-contrast-sample {
+  display: grid;
+  width: 30px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--te-radius-sm);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.te-root .te-contrast-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--te-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-root .te-contrast-ratio {
+  flex: none;
+  font-family: var(--te-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.te-root .te-verdict {
+  display: inline-flex;
+  width: 92px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--te-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.te-root .te-verdict svg {
+  width: 12px;
+  height: 12px;
+}
+
+.te-root .te-verdict[data-level='pass'] {
+  color: var(--te-pass);
+}
+
+.te-root .te-verdict[data-level='large'] {
+  color: var(--te-warn);
+}
+
+.te-root .te-verdict[data-level='fail'] {
+  color: var(--te-fail);
+}
+
+/* ---------- Previews: the one place host tokens are drawn on purpose ---------- */
+
+.te-root .te-canvas {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--te-preview-surface, #111);
+  box-shadow: inset 0 0 0 1px var(--te-line-strong);
+  color: var(--te-preview-text, #eee);
+}
+
+.te-root .te-state-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.te-root .te-state {
+  display: grid;
+  min-height: 32px;
+  place-items: center;
+  border: 1px solid var(--te-preview-border, rgb(128 128 128 / 0.35));
+  border-radius: var(--te-radius);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.te-root .te-state--hover {
+  background: var(--te-preview-hover);
+}
+
+.te-root .te-state--active {
+  background: var(--te-preview-active);
+}
+
+.te-root .te-state--focus {
+  outline: 2px solid var(--te-preview-accent);
+  outline-offset: 1px;
+}
+
+.te-root .te-state--selected {
+  border-color: var(--te-preview-accent);
+  background: var(--te-preview-active);
+}
+
+.te-root .te-state--disabled {
+  opacity: 0.4;
+}
+
+.te-root .te-motion-stage {
+  height: 66px;
+  overflow: hidden;
+}
+
+.te-root .te-motion-card {
+  padding: 9px 12px;
+  border-radius: var(--te-radius);
+  background: var(--te-preview-panel, #1b1b1b);
+  box-shadow:
+    0 10px 24px var(--te-preview-shadow, rgb(0 0 0 / 0.5)),
+    inset 0 0 0 1px var(--te-preview-border, rgb(128 128 128 / 0.35));
+  font-size: 12px;
+  font-weight: 500;
+  animation: te-motion-in var(--te-preview-duration, 220ms) var(--te-ease) both;
+}
+
+@keyframes te-motion-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--te-preview-distance, 6px));
+  }
+}
+
+@keyframes te-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Export ---------- */
+
+.te-root .te-status {
+  min-height: 16px;
+  margin-top: 8px;
+  color: var(--te-text-2);
+  font-size: 11px;
+}
+
+.te-root .te-status[data-tone='error'] {
+  color: var(--te-fail);
+}
+
+.te-root .te-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.te-root .te-link {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  gap: 5px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: var(--te-radius);
+  color: var(--te-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.te-root .te-link svg {
+  width: 12px;
+  height: 12px;
+}
+
+.te-root .te-link:hover {
+  background: var(--te-fill-hover);
+  color: var(--te-text);
+}
+
+/* ---------- Reduced motion and forced colors ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .te-root.te-trigger,
+  .te-root.te-panel,
+  .te-root .te-section-body,
+  .te-root .te-chevron,
+  .te-root .te-range::-webkit-slider-thumb {
+    transition-duration: 0.01ms;
+  }
+
+  /* The motion preview keeps its timing and drops the movement. */
+  .te-root .te-motion-card {
+    animation-name: te-fade-in;
+  }
+}
+
+@media (forced-colors: active) {
+  .te-root.te-panel,
+  .te-root.te-trigger,
+  .te-root .te-field,
+  .te-root .te-combo,
+  .te-root .te-select,
+  .te-root .te-button,
+  .te-root .te-text-button {
+    border: 1px solid CanvasText;
+  }
+
+  .te-root .te-swatch,
+  .te-root .te-contrast-sample,
+  .te-root .te-canvas {
+    forced-color-adjust: none;
+  }
+}

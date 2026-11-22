@@ -1,5 +1,7 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react'
+import { useId, type CSSProperties } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import type { ThemeToken } from '../../lib/theme-defaults'
+import { ResetButton, getTokenTitle } from './controls'
 
 interface RangeControlProps {
   token: ThemeToken
@@ -15,6 +17,8 @@ interface RangeControlProps {
   toSliderValue?: (value: string) => number
   serializeValue?: (value: number) => string
 }
+
+type RangeProperties = CSSProperties & Record<'--te-range-progress', string>
 
 function parseNumericValue(value: string): number {
   return parseFloat(value) || 0
@@ -34,71 +38,72 @@ export default function RangeControl({
   toSliderValue,
   serializeValue,
 }: RangeControlProps) {
+  const sliderId = useId()
+  const descriptionId = useId()
   const numericValue = toSliderValue?.(value) ?? parseNumericValue(value)
   const displayValue = (nextValue: number) => formatValue?.(nextValue) ?? `${nextValue}${unit}`
   const commitValue = (nextValue: number) => {
     onChange(serializeValue?.(nextValue) ?? `${nextValue}${unit}`)
   }
+  const progress = max > min
+    ? Math.min(100, Math.max(0, ((numericValue - min) / (max - min)) * 100))
+    : 0
+  // The filled part of the track is drawn from this value.
+  const rangeStyle: RangeProperties = { '--te-range-progress': `${progress}%` }
 
   return (
-    <div className="py-1.5" title={token.description}>
-      <div className="mb-0.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-foreground">{token.label}</span>
-          {modified && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="grid h-6 w-6 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-              title={`Reset to ${token.defaultValue}`}
-              aria-label={`Reset ${token.label}`}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-0.5">
+    <div className="te-range-row">
+      <div className="te-row">
+        <label
+          htmlFor={sliderId}
+          className="te-row-label"
+          title={getTokenTitle(token)}
+          data-described={token.description ? 'true' : undefined}
+        >
+          {token.label}
+        </label>
+        {modified && <ResetButton label={token.label} defaultValue={token.defaultValue} onReset={onReset} />}
+        <div className="te-stepper">
           <button
             type="button"
+            className="te-icon-button te-icon-button--sm"
             onClick={() => commitValue(Math.max(min, numericValue - step))}
             disabled={numericValue <= min}
-            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
             aria-label={`Decrease ${token.label}`}
             title={`Decrease ${token.label.toLowerCase()}`}
           >
-            <Minus className="h-3.5 w-3.5" />
+            <Minus aria-hidden="true" />
           </button>
-          <span className="w-11 text-center font-mono text-[10px] tabular-nums text-muted-foreground">
+          <output htmlFor={sliderId} className="te-stepper-value" data-modified={modified}>
             {displayValue(numericValue)}
-          </span>
+          </output>
           <button
             type="button"
+            className="te-icon-button te-icon-button--sm"
             onClick={() => commitValue(Math.min(max, numericValue + step))}
             disabled={numericValue >= max}
-            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
             aria-label={`Increase ${token.label}`}
             title={`Increase ${token.label.toLowerCase()}`}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus aria-hidden="true" />
           </button>
         </div>
       </div>
       <input
+        id={sliderId}
         type="range"
-        aria-label={token.label}
+        className="te-range"
+        style={rangeStyle}
         min={min}
         max={max}
         step={step}
         value={numericValue}
-        aria-describedby={token.description ? `theme-range-${token.cssVar}-description` : undefined}
-        onInput={(event) => {
-          const nextValue = Number(event.currentTarget.value)
-          commitValue(nextValue)
-        }}
-        className="block h-4 w-full cursor-pointer accent-primary"
+        aria-valuetext={displayValue(numericValue)}
+        aria-describedby={token.description ? descriptionId : undefined}
+        onChange={(event) => commitValue(Number(event.currentTarget.value))}
       />
       {token.description && (
-        <span id={`theme-range-${token.cssVar}-description`} className="sr-only">{token.description}</span>
+        <span id={descriptionId} className="te-sr-only">{token.description}</span>
       )}
     </div>
   )

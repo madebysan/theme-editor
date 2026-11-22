@@ -1,5 +1,5 @@
 import type { FontFamilyCategory, ThemeToken } from './theme-defaults'
-import { getFontRole } from './theme-defaults'
+import { getFontRole, getTokenDefault } from './theme-defaults'
 import type { ThemeOverrides } from './theme-storage'
 import { createRoleOverrides } from './theme-config'
 import { THEME_EDITOR_CONFIG } from './theme-config'
@@ -39,7 +39,8 @@ function createAccentPreset({
 }
 
 export const PRESETS: ThemePreset[] = [
-  { name: 'Current', overrides: {}, dot: '#6366F1' },
+  // The host's own accent, read from the registry so the swatch matches the product.
+  { name: 'Current', overrides: {}, dot: getTokenDefault(roles.accent) ?? '#6366F1' },
   createAccentPreset({ name: 'Cobalt', accent: '#3478F6', accentText: '#71A7FF' }),
   createAccentPreset({ name: 'Acid', accent: '#C7FF38', accentText: '#D3FF65' }),
   createAccentPreset({ name: 'Amber', accent: '#E19A35', accentText: '#EFB25F' }),

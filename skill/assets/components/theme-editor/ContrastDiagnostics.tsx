@@ -1,83 +1,120 @@
+import { useEffect, useState } from 'react'
+import { Check, Minus, TriangleAlert, X } from 'lucide-react'
+import {
+  compositeOver,
+  contrastRatio,
+  formatContrastRatio,
+  getContrastLevel,
+  resolveCssColor,
+  type ContrastLevel,
+  type RgbaColor,
+} from './color'
+
 interface ContrastPair {
   label: string
+  /** Any CSS color, usually a var() reference to a host token. */
   foreground: string
   background: string
 }
 
 interface ContrastDiagnosticsProps {
   pairs: ContrastPair[]
+  /** The page surface translucent colors sit on. */
+  surface: string
+  /** Changes whenever the applied theme changes, so the pairs are measured again. */
+  revision: string
 }
 
-interface RgbColor {
-  red: number
-  green: number
-  blue: number
+const WHITE: RgbaColor = { red: 255, green: 255, blue: 255, alpha: 1 }
+
+const VERDICTS: Record<ContrastLevel, { label: string; spoken: string; icon: typeof Check }> = {
+  pass: { label: 'Passes AA', spoken: 'passes AA for body text', icon: Check },
+  large: { label: 'Large text', spoken: 'passes AA for large text only', icon: TriangleAlert },
+  fail: { label: 'Fails AA', spoken: 'fails AA', icon: X },
 }
 
-function parseHexColor(value: string): RgbColor | null {
-  const normalized = value.trim().replace(/^#/, '')
-  const expanded = normalized.length === 3
-    ? normalized.split('').map((channel) => channel.repeat(2)).join('')
-    : normalized
+/** Measures the pair as it renders: translucent colors are flattened onto what is behind them. */
+function measureContrast(foregroundValue: string, backgroundValue: string, surface: string): number | null {
+  const background = resolveCssColor(backgroundValue)
+  const foreground = resolveCssColor(foregroundValue)
+  if (!background || !foreground) return null
 
-  if (!/^[0-9a-f]{6}$/i.test(expanded)) return null
-
-  return {
-    red: Number.parseInt(expanded.slice(0, 2), 16),
-    green: Number.parseInt(expanded.slice(2, 4), 16),
-    blue: Number.parseInt(expanded.slice(4, 6), 16),
-  }
+  const page = resolveCssColor(surface) ?? WHITE
+  const opaqueBackground = background.alpha < 1
+    ? compositeOver(background, { ...page, alpha: 1 })
+    : background
+  const opaqueForeground = foreground.alpha < 1
+    ? compositeOver(foreground, opaqueBackground)
+    : foreground
+  return contrastRatio(opaqueForeground, opaqueBackground)
 }
 
-function relativeLuminance(color: RgbColor): number {
-  const channels = [color.red, color.green, color.blue].map((channel) => {
-    const value = channel / 255
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+export default function ContrastDiagnostics({ pairs, surface, revision }: ContrastDiagnosticsProps) {
+  const [ratios, setRatios] = useState<(number | null)[]>([])
+  // One string holds everything a measurement depends on, so the effect has a single dependency.
+  const measureKey = JSON.stringify({
+    surface,
+    revision,
+    colors: pairs.map((pair) => [pair.foreground, pair.background]),
   })
 
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-}
+  // The theme hook writes edited tokens to the page in its own effect, which runs after
+  // this one. A microtask waits for that without depending on timers or animation frames.
+  useEffect(() => {
+    const request = JSON.parse(measureKey) as { surface: string; colors: [string, string][] }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      setRatios(request.colors.map(([foreground, background]) => (
+        measureContrast(foreground, background, request.surface)
+      )))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [measureKey])
 
-function getContrastRatio(foreground: string, background: string): number | null {
-  const foregroundColor = parseHexColor(foreground)
-  const backgroundColor = parseHexColor(background)
-  if (!foregroundColor || !backgroundColor) return null
-
-  const first = relativeLuminance(foregroundColor)
-  const second = relativeLuminance(backgroundColor)
-  const lighter = Math.max(first, second)
-  const darker = Math.min(first, second)
-  return (lighter + 0.05) / (darker + 0.05)
-}
-
-export default function ContrastDiagnostics({ pairs }: ContrastDiagnosticsProps) {
   return (
-    <div className="mt-3 border-t border-border/50 pt-2">
-      <div className="mb-1.5 text-xs font-medium text-muted-foreground">Contrast checks</div>
-      <div className="grid grid-cols-2 gap-1.5">
-        {pairs.map((pair) => {
-          const ratio = getContrastRatio(pair.foreground, pair.background)
-          const passes = ratio !== null && ratio >= 4.5
+    <div className="te-group">
+      <div className="te-group-header">
+        <span className="te-group-label">Contrast</span>
+        <span className="te-group-meta">AA body text needs 4.5:1</span>
+      </div>
+      <ul className="te-contrast" role="list">
+        {pairs.map((pair, index) => {
+          const ratio = ratios[index] ?? null
+          const level = ratio === null ? null : getContrastLevel(ratio)
+          const verdict = level ? VERDICTS[level] : null
+          const VerdictIcon = verdict?.icon ?? Minus
 
           return (
-            <div key={pair.label} className="flex min-w-0 items-center gap-1.5 rounded-md bg-secondary/50 px-2 py-1.5">
+            <li key={pair.label} className="te-contrast-row">
               <span
-                className="h-5 w-7 flex-shrink-0 rounded border border-border"
+                className="te-contrast-sample"
                 style={{ background: pair.background, color: pair.foreground }}
                 aria-hidden="true"
               >
-                <span className="grid h-full place-items-center text-[10px] font-bold">Aa</span>
+                Aa
               </span>
-              <span className="min-w-0 flex-1 truncate text-[10px] text-secondary-foreground">{pair.label}</span>
-              <span className={`text-[10px] font-bold tabular-nums ${passes ? 'text-primary' : 'text-destructive'}`}>
-                {ratio === null ? 'N/A' : `${ratio.toFixed(1)}:1`}
+              <span className="te-contrast-label" title={pair.label}>{pair.label}</span>
+              <span className="te-contrast-ratio" aria-hidden="true">
+                {ratio === null ? '–' : formatContrastRatio(ratio)}
               </span>
-            </div>
+              <span className="te-verdict" data-level={level ?? undefined} aria-hidden="true">
+                <VerdictIcon />
+                {verdict?.label ?? 'Not a color'}
+              </span>
+              <span className="te-sr-only">
+                {ratio === null || !verdict
+                  ? 'could not be measured'
+                  : `${formatContrastRatio(ratio).replace(':', ' to ')}, ${verdict.spoken}`}
+              </span>
+            </li>
           )
         })}
-      </div>
-      <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
-        AA body text target: 4.5:1. Recheck translucent colors in context.
+      </ul>
+      <p className="te-hint te-hint--after">
+        Measured as rendered. Translucent colors are flattened onto the page surface.
       </p>
     </div>
   )
