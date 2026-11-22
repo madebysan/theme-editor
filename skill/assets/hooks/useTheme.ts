@@ -11,15 +11,19 @@ import {
 import { applyThemeOverrides, removeThemeOverride } from '../lib/theme-apply'
 
 const MAX_HISTORY = 50
+/** Changes to one token that arrive this close together are one drag or one typed value. */
+const COALESCE_WINDOW_MS = 800
 
-type ThemeState = {
+export type ThemeState = {
   overrides: ThemeOverrides
   past: ThemeOverrides[]
   future: ThemeOverrides[]
+  /** The token last edited through a continuous control, and when. */
+  lastChange: { cssVar: string; at: number } | null
 }
 
-type ThemeAction =
-  | { type: 'SET_TOKEN'; cssVar: string; value: string }
+export type ThemeAction =
+  | { type: 'SET_TOKEN'; cssVar: string; value: string; at: number }
   | { type: 'RESET_TOKEN'; cssVar: string }
   | { type: 'RESET_ALL' }
   | { type: 'IMPORT'; overrides: ThemeOverrides }
@@ -32,12 +36,20 @@ function pushHistory(past: ThemeOverrides[], current: ThemeOverrides): ThemeOver
   return [...past.slice(-(MAX_HISTORY - 1)), current]
 }
 
+const NON_TEXT_INPUT_TYPES = new Set(['range', 'color', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file'])
+
+/** True where the browser's own text undo should win. Sliders and color pickers do not count. */
 function isTextEditingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement
-    && (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true
+  return target instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(target.type)
 }
 
-function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
+export function createThemeState(overrides: ThemeOverrides = {}): ThemeState {
+  return { overrides, past: [], future: [], lastChange: null }
+}
+
+export function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
   switch (action.type) {
     case 'SET_TOKEN': {
       const defaultVal = getTokenDefault(action.cssVar)
@@ -47,10 +59,15 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
       } else {
         newOverrides[action.cssVar] = action.value
       }
+      // A slider drag or a color-picker drag sends many values; keep them as one undo step.
+      const continuesLastChange = state.lastChange !== null
+        && state.lastChange.cssVar === action.cssVar
+        && action.at - state.lastChange.at <= COALESCE_WINDOW_MS
       return {
         overrides: newOverrides,
-        past: pushHistory(state.past, state.overrides),
+        past: continuesLastChange ? state.past : pushHistory(state.past, state.overrides),
         future: [],
+        lastChange: { cssVar: action.cssVar, at: action.at },
       }
     }
 
@@ -61,6 +78,7 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: newOverrides,
         past: pushHistory(state.past, state.overrides),
         future: [],
+        lastChange: null,
       }
     }
 
@@ -69,6 +87,7 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: {},
         past: pushHistory(state.past, state.overrides),
         future: [],
+        lastChange: null,
       }
 
     case 'IMPORT':
@@ -76,14 +95,11 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: action.overrides,
         past: pushHistory(state.past, state.overrides),
         future: [],
+        lastChange: null,
       }
 
     case 'RESTORE':
-      return {
-        overrides: action.overrides,
-        past: [],
-        future: [],
-      }
+      return createThemeState(action.overrides)
 
     case 'BATCH_SET': {
       const newOverrides = { ...state.overrides }
@@ -99,6 +115,7 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: newOverrides,
         past: pushHistory(state.past, state.overrides),
         future: [],
+        lastChange: null,
       }
     }
 
@@ -109,6 +126,7 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: previous,
         past: state.past.slice(0, -1),
         future: [state.overrides, ...state.future],
+        lastChange: null,
       }
     }
 
@@ -119,6 +137,7 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
         overrides: next,
         past: [...state.past, state.overrides],
         future: state.future.slice(1),
+        lastChange: null,
       }
     }
 
@@ -127,12 +146,13 @@ function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
   }
 }
 
-export function useTheme() {
-  const [state, dispatch] = useReducer(themeReducer, null, (): ThemeState => ({
-    overrides: {},
-    past: [] as ThemeOverrides[],
-    future: [] as ThemeOverrides[],
-  }))
+interface UseThemeOptions {
+  /** Undo and redo shortcuts apply only while this is true, normally while the editor is open. */
+  shortcutsEnabled?: boolean
+}
+
+export function useTheme({ shortcutsEnabled = true }: UseThemeOptions = {}) {
+  const [state, dispatch] = useReducer(themeReducer, undefined, () => createThemeState())
   const [isPreviewingDefaults, setIsPreviewingDefaults] = useState(false)
 
   const saveTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -173,9 +193,10 @@ export function useTheme() {
 
   // Keyboard shortcuts: Cmd+Z = undo, Cmd+Shift+Z = redo
   useEffect(() => {
+    if (!shortcutsEnabled) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTextEditingTarget(e.target)) return
-      if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         setIsPreviewingDefaults(false)
         if (e.shiftKey) {
           e.preventDefault()
@@ -188,7 +209,7 @@ export function useTheme() {
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [shortcutsEnabled])
 
   const getToken = useCallback((cssVar: string): string => {
     return state.overrides[cssVar] ?? getTokenDefault(cssVar) ?? ''
@@ -196,7 +217,7 @@ export function useTheme() {
 
   const setToken = useCallback((cssVar: string, value: string) => {
     setIsPreviewingDefaults(false)
-    dispatch({ type: 'SET_TOKEN', cssVar, value })
+    dispatch({ type: 'SET_TOKEN', cssVar, value, at: Date.now() })
   }, [])
 
   const resetToken = useCallback((cssVar: string) => {
@@ -295,6 +316,10 @@ export function useTheme() {
     return saveThemeSnapshot(state.overrides)
   }, [state.overrides])
 
+  const hasSnapshot = useCallback((): boolean => {
+    return loadThemeSnapshot() !== null
+  }, [])
+
   const restoreSnapshot = useCallback((): boolean => {
     const snapshot = loadThemeSnapshot()
     if (snapshot === null) return false
@@ -325,5 +350,6 @@ export function useTheme() {
     togglePreviewDefaults,
     saveSnapshot,
     restoreSnapshot,
+    hasSnapshot,
   }
 }
