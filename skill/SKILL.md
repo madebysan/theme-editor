@@ -15,11 +15,12 @@ Install a desktop-first, development-only theme inspector into an existing React
 - Appearance-aware full-theme generation that preserves the host's light or dark mode
 - Shared categorized font catalog with at least 30 Google Fonts plus arbitrary typed Google Font names
 - Host-defined typography roles, compatible font sets, and optional optical-size controls
-- Surface editing with contrast diagnostics
+- Surface editing with contrast diagnostics measured as rendered, including `oklch()`, `color-mix()`, and translucent tokens
 - Shape, density, border, state, elevation, and motion controls
 - Full-theme generation, category shuffles, undo/redo, reset, and original-theme comparison
 - Local checkpoint, CSS/JSON export, JSON import, and configurable Credits link
 - Capability-driven collapsible sections: hide categories the host does not register
+- Self-contained inspector chrome: one private stylesheet, identical on light and dark hosts and unaffected by the tokens being edited
 - Development-only rendering and localStorage persistence
 
 ## Source layout
@@ -40,6 +41,8 @@ assets/
 ```
 
 For Next.js App Router, copy into the project root. For Vite, copy into `src/`. Do not flatten the asset tree.
+
+`components/theme-editor/` includes `theme-editor-chrome.css`, which `ThemeDrawer.tsx` imports. It styles the whole inspector with private `--te-*` values. The inspector uses no host token and no Tailwind utility, so it needs no `@source` entry and no theme mapping of its own.
 
 ## Choose the operation
 
@@ -97,6 +100,8 @@ Do not broadly rewrite the design system. Convert only tokens required for the e
 
 Copy `assets/components/theme-editor/`, `assets/hooks/useTheme.ts`, and `assets/lib/` into the matching host paths. On upgrade, diff before replacing and preserve host changes that belong in configuration rather than shared runtime.
 
+Never restyle the inspector from host CSS. Older installations styled it from the host: rules under `#theme-editor-panel`, `.theme-state-preview` and `.theme-motion-preview` classes, a `theme-editor-motion-preview` keyframe, or a host-written `theme-editor.css`. On upgrade, remove those rules after confirming nothing else uses them, and move any unrelated host styles that lived in the same file somewhere else first.
+
 Install `lucide-react` only when missing.
 
 ### 4. Generate the host adapter
@@ -147,7 +152,9 @@ For Vite:
 {import.meta.env.DEV && <ThemeDrawer />}
 ```
 
-Restore stored overrides before or at initial application render using `applyStoredThemeOverrides()` when the host needs persistence without a flash.
+`ThemeDrawer.tsx` imports its stylesheet itself, which Vite and the Next.js App Router both allow. If a setup rejects a CSS import inside a component, import `components/theme-editor/theme-editor-chrome.css` from the root layout instead, behind the same development check where the bundler supports it.
+
+The editor restores its saved overrides when it mounts. If the host needs them before first paint, call `applyThemeOverrides(loadThemeOverrides())` early, from `lib/theme-apply.ts` and `lib/theme-storage.ts`.
 
 Never include the editor in production output.
 
@@ -155,9 +162,11 @@ Never include the editor in production output.
 
 Run the host's type check, tests, lint, and production build. Then verify in a desktop browser:
 
-- trigger opens and returns focus correctly
+- trigger opens, focus moves into the panel, and Escape returns focus to the trigger
+- the inspector's own text, fields, radii, and typeface look the same on this host as in the reference, and stay the same after a full-theme generation
 - every registered section appears and unavailable sections stay hidden
 - sections expand independently, several can remain open, and collapsed controls are not keyboard-focusable
+- arrow keys browse the color directions as one radio group
 - active-change counts and grouped section resets are clear; grouped resets remain undoable
 - visual direction cards select curated presets and show the current direction
 - Color Shuffle creates visibly different saturation/lightness profiles
@@ -165,7 +174,9 @@ Run the host's type check, tests, lint, and production build. Then verify in a d
 - full-theme generation keeps light projects light and dark projects dark
 - every registered font role changes representative live text, uses its configured catalog, participates in compatible font sets when provided, and loads typed Google Fonts
 - every registered radius and density token visibly changes at least one real host component
-- state color pickers accept CSS colors
+- state color pickers accept CSS colors, swatches show translucent values, and the state and motion previews draw the host tokens
+- a typed hex or CSS value applies only once it is complete
+- one slider drag is one undo step, and undo works while the slider still has focus
 - full-theme generation changes multiple categories in one undoable action
 - checkpoint, export, import, Credits, reset, and comparison work
 - browser console has no new warnings or errors

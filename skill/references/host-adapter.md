@@ -56,7 +56,7 @@ Do not absorb unrelated palettes into the accent family. Category colors, charts
 
 ## Token registry
 
-`THEME_TOKENS` controls which tabs and controls appear. Include only tokens with visible consumers in the host. Each entry needs:
+`THEME_TOKENS` controls which sections and controls appear. Include only tokens with visible consumers in the host. Each entry needs:
 
 - current default value from CSS
 - human label
@@ -67,6 +67,8 @@ Do not absorb unrelated palettes into the accent family. Category colors, charts
 - compatible `fontCategories` and optional local `fontOptions` for each font-family token
 
 Use `control: 'css'` for rgba, color-mix, shadow, or other free-form CSS values. Use `control: 'color'` only when a native color input can safely represent the value.
+
+Both controls show a swatch that paints the real value and accept any CSS color the browser understands, typed or pasted. A `css` token whose default is not a color (an easing or a full shadow, for example) gets a plain field with no swatch. Give long or technical tokens a `description`: it becomes the tooltip on the label and is read to screen readers.
 
 ## Fonts
 

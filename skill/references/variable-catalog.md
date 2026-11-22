@@ -1,6 +1,6 @@
 # shadcn/ui CSS Variable Catalog
 
-All CSS custom properties used by shadcn/ui with Tailwind v4. Grouped by the ThemeEditor tab sections.
+All CSS custom properties used by shadcn/ui with Tailwind v4, grouped by role.
 
 ## Core
 

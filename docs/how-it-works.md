@@ -9,6 +9,8 @@ What the inspector includes, the repository layout, local development and how th
 - Thirty reusable font directions, any number of host-defined typography roles, categorized role-specific catalogs, and arbitrary typed Google Font loading
 - Full-theme generation across color, typography, surfaces, density, states, elevation, and motion while preserving the host's light or dark appearance
 - Undo/redo, original-theme comparison, reset, local checkpoint, import, and export
+- An inspector that keeps its own look on any host: one private stylesheet, no host tokens or utility classes
+- Contrast checks measured as the browser renders them, including `oklch()`, `color-mix()` and translucent colors
 - A semantic host adapter for project-specific CSS variables, appearance, typography roles, storage keys, Credits, and bundled fonts
 - Development-only rendering with project-specific localStorage persistence
 
@@ -24,11 +26,12 @@ skill/
 │   └── lib/
 └── references/
 tests/
+types/css.d.ts
 scripts/link-active-skill.sh
 DESIGN.md
 ```
 
-`skill/assets/` is the canonical runtime source. The same files are copied into host projects during injection.
+`skill/assets/` is the canonical runtime source. The same files are copied into host projects during injection. The inspector's styles live beside its components in `theme-editor-chrome.css`; `types/css.d.ts` only lets this repository's standalone type check accept that import.
 
 ## Local development
 
@@ -53,4 +56,4 @@ Contributors can link a checkout directly into the active skills directory:
 4. Render the editor only in development.
 5. Verify the live desktop surface, browser console, tests, and production build.
 
-See [DESIGN.md](DESIGN.md) for the product principles and runtime boundaries.
+See [DESIGN.md](../DESIGN.md) for the product principles and runtime boundaries.
