@@ -1,3 +1,5 @@
+<p><img src="assets/app-icon.png" width="128" height="128" alt="Theme Editor app icon"></p>
+
 <h1>Theme Editor</h1>
 
 <p>Tune a React and Tailwind v4 theme live with a floating visual editor.<br>
@@ -11,7 +13,7 @@ Development only, and it exports your theme as CSS or JSON tokens.</p>
 
 <p><a href="#install">Install</a></p>
 
-![Theme Editor's color, type and style panels](docs/screenshot.png)
+![Theme Editor docked beside a demo project tracker, with the accent changed to coral and the corner radius sliders raised](docs/screenshot.png)
 
 Theme Editor adds an inspector to a running React app, for designers and developers who want to tune a visual system on the real product instead of in a mockup.
 
