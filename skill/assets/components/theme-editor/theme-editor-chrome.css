@@ -403,6 +403,29 @@
   color: var(--te-pass);
 }
 
+.te-root .te-button--primary {
+  width: 100%;
+  min-height: 34px;
+  justify-content: center;
+  background: var(--te-accent);
+  color: var(--te-accent-ink);
+  font-weight: 600;
+}
+
+.te-root .te-button--primary svg {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
+.te-root .te-button--primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.te-root .te-button--primary:active:not(:disabled) {
+  background: #d9d9d9;
+}
+
 .te-root .te-button-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -486,11 +509,9 @@
 
 .te-root .te-section-title {
   overflow: hidden;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -695,30 +716,28 @@
   flex: 1;
 }
 
-/* ---------- Range ---------- */
+/* ---------- Range: label, slider and a value that can be typed, on one line ---------- */
 
 .te-root .te-range-row {
-  padding-bottom: 4px;
-}
-
-.te-root .te-stepper {
-  display: flex;
-  flex: none;
+  display: grid;
+  min-height: 32px;
+  grid-template-columns: 132px minmax(0, 1fr) 58px;
   align-items: center;
-  gap: 2px;
+  column-gap: 10px;
 }
 
-.te-root .te-stepper-value {
-  min-width: 46px;
-  color: var(--te-text-2);
-  font-family: var(--te-mono);
-  font-size: 11px;
+.te-root .te-range-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.te-root .te-field--number {
+  width: 58px;
+  padding: 0 4px;
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-.te-root .te-stepper-value[data-modified='true'] {
-  color: var(--te-text);
 }
 
 .te-root .te-range {
@@ -914,20 +933,20 @@
   gap: 4px;
 }
 
-/* ---------- Color directions ---------- */
+/* ---------- Color directions: two rows of swatches ---------- */
 
 .te-root .te-presets {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .te-root .te-preset {
   display: block;
   min-width: 0;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--te-line);
-  border-radius: 8px;
+  border-radius: 9px;
   background: rgb(255 255 255 / 0.025);
   transition:
     border-color 120ms ease,
@@ -936,9 +955,10 @@
 
 .te-root .te-preset:hover {
   border-color: var(--te-line-strong);
-  background: var(--te-fill);
+  background: var(--te-fill-hover);
 }
 
+/* Selection is a second, brighter frame, so it never relies on the swatch color. */
 .te-root .te-preset[aria-checked='true'] {
   border-color: var(--te-accent);
   background: var(--te-fill-hover);
@@ -949,67 +969,11 @@
   outline-offset: 3px;
 }
 
-.te-root .te-preset-art {
-  position: relative;
+.te-root .te-preset-swatch {
   display: block;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 4px;
+  aspect-ratio: 1;
+  border-radius: 6px;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
-}
-
-.te-root .te-preset-art-band {
-  position: absolute;
-  inset: auto 0 0;
-  height: 18px;
-  background: rgb(0 0 0 / 0.7);
-}
-
-.te-root .te-preset-art-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 18px;
-  height: 18px;
-  border: 1px solid rgb(255 255 255 / 0.25);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.2);
-}
-
-.te-root .te-preset-art-line {
-  position: absolute;
-  bottom: 7px;
-  left: 7px;
-  width: 30px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.85);
-}
-
-.te-root .te-preset-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 2px 2px;
-  color: var(--te-text-2);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.te-root .te-preset-name span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.te-root .te-preset-name svg {
-  width: 11px;
-  height: 11px;
-}
-
-.te-root .te-preset:hover .te-preset-name,
-.te-root .te-preset[aria-checked='true'] .te-preset-name {
-  color: var(--te-text);
 }
 
 /* ---------- Contrast ---------- */
@@ -1129,6 +1093,33 @@
 
 .te-root .te-state--disabled {
   opacity: 0.4;
+}
+
+.te-root .te-canvas.te-elevation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px 16px 26px;
+}
+
+.te-root .te-elevation-card {
+  padding: 10px 12px;
+  border-radius: var(--te-radius);
+  background: var(--te-preview-panel, #1b1b1b);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.te-root .te-elevation-card--ambient {
+  box-shadow:
+    0 1px 2px var(--te-preview-shadow, rgb(0 0 0 / 0.5)),
+    0 10px 24px -8px var(--te-preview-shadow, rgb(0 0 0 / 0.5));
+}
+
+.te-root .te-elevation-card--heavy {
+  box-shadow:
+    0 2px 6px var(--te-preview-shadow, rgb(0 0 0 / 0.5)),
+    0 20px 40px -10px var(--te-preview-shadow-heavy, rgb(0 0 0 / 0.7));
 }
 
 .te-root .te-motion-stage {

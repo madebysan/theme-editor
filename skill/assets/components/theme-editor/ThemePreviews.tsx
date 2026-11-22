@@ -15,6 +15,11 @@ interface StatePreviewProps extends PreviewSurfaceProps {
   accentColor: string
 }
 
+interface ElevationPreviewProps extends PreviewSurfaceProps {
+  shadow: string
+  shadowHeavy: string
+}
+
 interface MotionPreviewProps extends PreviewSurfaceProps {
   duration: string
   distance: string
@@ -55,6 +60,27 @@ export function StatePreview({ hoverColor, activeColor, accentColor, ...surface 
           <div className="te-state te-state--selected">Selected</div>
           <div className="te-state te-state--disabled">Disabled</div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Two cards on the host surface, so a shadow color is judged as a shadow. */
+export function ElevationPreview({ shadow, shadowHeavy, ...surface }: ElevationPreviewProps) {
+  const previewStyle: PreviewProperties = {
+    ...getSurfaceProperties(surface),
+    '--te-preview-shadow': shadow,
+    '--te-preview-shadow-heavy': shadowHeavy,
+  }
+
+  return (
+    <div className="te-group">
+      <div className="te-group-header">
+        <span className="te-group-label">Preview</span>
+      </div>
+      <div className="te-canvas te-elevation-grid" style={previewStyle}>
+        <div className="te-elevation-card te-elevation-card--ambient">Ambient</div>
+        <div className="te-elevation-card te-elevation-card--heavy">Heavy</div>
       </div>
     </div>
   )

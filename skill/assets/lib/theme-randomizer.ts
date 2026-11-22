@@ -412,6 +412,23 @@ function hslToRgb(hue: number, saturation: number, lightness: number): [number, 
   return [red + match, green + match, blue + match].map((channel) => Math.round(channel * 255)) as [number, number, number]
 }
 
+function rgbToHsl([red, green, blue]: [number, number, number]): [number, number, number] {
+  const [r, g, b] = [red / 255, green / 255, blue / 255]
+  const maximum = Math.max(r, g, b)
+  const minimum = Math.min(r, g, b)
+  const lightness = (maximum + minimum) / 2
+  const delta = maximum - minimum
+  if (delta === 0) return [0, 0, lightness * 100]
+
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1))
+  const hueSegment = maximum === r
+    ? ((g - b) / delta) % 6
+    : maximum === g
+      ? (b - r) / delta + 2
+      : (r - g) / delta + 4
+  return [(hueSegment * 60 + 360) % 360, saturation * 100, lightness * 100]
+}
+
 function rgbToHex([red, green, blue]: [number, number, number]): string {
   return `#${[red, green, blue]
     .map((channel) => channel.toString(16).padStart(2, '0'))
@@ -534,6 +551,58 @@ export function createRandomColorVariation({
       accentContainer: rgbToHex(accentContainerRgb),
       accentHover: rgbToHex(accentHoverRgb),
     }),
+  }
+}
+
+const READABLE_TEXT_CONTRAST = 4.5
+
+export interface PresetPage {
+  appearance: ThemeAppearance
+  /** The page color as the browser resolves it, in hex or rgb(). */
+  background: string
+}
+
+/**
+ * Accent-colored text in the accent's own hue that reads on the given page color.
+ * Starts where Shuffle does (dark on light pages, light on dark ones) and moves
+ * further from the page until it reaches AA contrast for body text.
+ */
+export function createReadableAccentText(accent: string, page: PresetPage): string | null {
+  const accentRgb = parseCssColor(accent)
+  if (!accentRgb) return null
+
+  const pageIsLight = page.appearance === 'light'
+  const backgroundRgb = parseCssColor(page.background) ?? (pageIsLight ? [255, 255, 255] : [10, 10, 11])
+  const [hue, saturation] = rgbToHsl(accentRgb)
+  const cappedSaturation = Math.min(saturation, 82)
+  let lightness = pageIsLight ? 28 : 78
+  let text = hslToRgb(hue, cappedSaturation, lightness)
+
+  while (
+    getContrastRatio(text, backgroundRgb as [number, number, number]) < READABLE_TEXT_CONTRAST
+    && lightness > 6
+    && lightness < 96
+  ) {
+    lightness += pageIsLight ? -2 : 2
+    text = hslToRgb(hue, cappedSaturation, lightness)
+  }
+  return rgbToHex(text)
+}
+
+/**
+ * The curated directions carry accent text chosen for dark pages. On a light page
+ * that text disappears, so the parts that depend on the page are worked out again:
+ * accent text from the page color, and a lighter container mix.
+ */
+export function adaptPresetToPage(overrides: ThemeOverrides, page: PresetPage): ThemeOverrides {
+  const accent = overrides[roles.accent]
+  if (page.appearance !== 'light' || !accent) return overrides
+
+  const accentText = createReadableAccentText(accent, page)
+  return {
+    ...overrides,
+    ...(accentText ? { [roles.accentText]: accentText } : {}),
+    [roles.accentContainer]: `color-mix(in srgb, var(${roles.accent}) 14%, var(${roles.background}))`,
   }
 }
 

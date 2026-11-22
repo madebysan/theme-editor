@@ -11,12 +11,11 @@ import {
 import {
   X,
   RotateCcw,
-  Paintbrush,
+  SlidersVertical,
   Undo2,
   Redo2,
   Shuffle,
   Dices,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -45,10 +44,12 @@ import {
   type FontSet,
 } from '../../lib/theme-presets'
 import {
+  adaptPresetToPage,
   createRandomColorVariation,
   createRandomStateVariation,
   createRandomThemeVariation,
   inferThemeAppearance,
+  type PresetPage,
 } from '../../lib/theme-randomizer'
 import { resolveCssColor, toRgbString } from './color'
 import FontControl from './FontControl'
@@ -56,7 +57,7 @@ import RangeControl from './RangeControl'
 import ThemeExportImport from './ThemeExportImport'
 import TokenControlList from './TokenControlList'
 import ContrastDiagnostics from './ContrastDiagnostics'
-import { MotionPreview, StatePreview } from './ThemePreviews'
+import { ElevationPreview, MotionPreview, StatePreview } from './ThemePreviews'
 
 type SectionId =
   | 'directions'
@@ -82,7 +83,7 @@ const DEFAULT_EXPANDED_SECTIONS: Record<SectionId, boolean> = {
 }
 
 const PRESET_CSS_VARS = [...new Set(PRESETS.flatMap((preset) => Object.keys(preset.overrides)))]
-const PRESET_COLUMNS = 3
+const PRESET_COLUMNS = 7
 
 function loadFontFamily(fontFamily: string): void {
   const fontName = fontFamily.match(/^['"]?([^'",]+)['"]?/)?.[1]?.trim()
@@ -213,6 +214,10 @@ export default function ThemeDrawer() {
   const [generatedDirection, setGeneratedDirection] = useState<string | null>(null)
   const [generatedStateDirection, setGeneratedStateDirection] = useState<string | null>(null)
   const [usesCommandKey, setUsesCommandKey] = useState(false)
+  // The direction under the pointer or keyboard focus, named beside the group label.
+  const [previewedPresetIndex, setPreviewedPresetIndex] = useState<number | null>(null)
+  // The page the host renders, read from the browser after each change.
+  const [hostPage, setHostPage] = useState<PresetPage | null>(null)
   // Undo shortcuts belong to the editor only while it is open.
   const theme = useTheme({ shortcutsEnabled: open })
   const panelRef = useRef<HTMLDivElement>(null)
@@ -238,9 +243,15 @@ export default function ThemeDrawer() {
       GOOGLE_FONT_FAMILY_OPTIONS.includes(fontFamily)
     )),
   ).size
-  const matchingPresetIndex = PRESETS.findIndex((preset) => {
+  // Curated directions are adapted to the page they land on, so they stay readable on light hosts.
+  const presetPage: PresetPage = hostPage ?? {
+    appearance: THEME_EDITOR_CONFIG.appearance === 'auto' ? 'dark' : THEME_EDITOR_CONFIG.appearance,
+    background: theme.getToken(THEME_EDITOR_CONFIG.roles.background),
+  }
+  const presetOverrides = PRESETS.map((preset) => adaptPresetToPage(preset.overrides, presetPage))
+  const matchingPresetIndex = presetOverrides.findIndex((overrides) => {
     return PRESET_CSS_VARS.every((cssVar) => {
-      const presetValue = preset.overrides[cssVar] ?? getTokenDefault(cssVar) ?? ''
+      const presetValue = overrides[cssVar] ?? getTokenDefault(cssVar) ?? ''
       return themeValuesEqual(theme.getToken(cssVar), presetValue)
     })
   })
@@ -306,6 +317,28 @@ export default function ThemeDrawer() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [closeEditor, open])
 
+  // The theme hook writes tokens to the page in its own effect, after this one; a microtask
+  // reads the page once that has happened.
+  const { getToken } = theme
+  useEffect(() => {
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      const nextPage: PresetPage = {
+        appearance: getHostAppearance(getToken),
+        background: getResolvedHostColors(getToken).background,
+      }
+      setHostPage((current) => (
+        current && current.appearance === nextPage.appearance && current.background === nextPage.background
+          ? current
+          : nextPage
+      ))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [appliedRevision, getToken])
+
   // Shortcut hints name the right modifier key; read after mount to keep server markup stable.
   useEffect(() => {
     setUsesCommandKey(/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent))
@@ -339,7 +372,7 @@ export default function ThemeDrawer() {
   }
 
   const applyColorPreset = (index: number) => {
-    theme.applyPreset(PRESETS[index].overrides, PRESET_CSS_VARS)
+    theme.applyPreset(presetOverrides[index], PRESET_CSS_VARS)
   }
 
   // Arrow keys browse the directions, as in any radio group.
@@ -428,7 +461,7 @@ export default function ThemeDrawer() {
         aria-controls="theme-editor-panel"
         aria-haspopup="dialog"
       >
-        <Paintbrush aria-hidden="true" />
+        <SlidersVertical aria-hidden="true" />
         {modifiedCount > 0 && (
           <span className="te-trigger-badge" aria-hidden="true">{modifiedCount}</span>
         )}
@@ -544,12 +577,30 @@ export default function ThemeDrawer() {
               expanded={expandedSections.directions}
               onToggle={() => toggleSection('directions')}
             >
+              <div className="te-group">
+                <button
+                  type="button"
+                  className="te-button te-button--primary"
+                  onClick={shuffleAll}
+                  title="Generate a complete theme direction"
+                >
+                  <Dices aria-hidden="true" />
+                  <span>Generate a theme</span>
+                </button>
+                {generatedDirection && (
+                  <p className="te-hint te-hint--after" title={generatedDirection}>
+                    Last generated: {generatedDirection}
+                  </p>
+                )}
+              </div>
               {colorTokens.length > 0 && (
                 <div className="te-group">
                   <div className="te-group-header">
                     <span className="te-group-label" id="theme-editor-color-direction">Color direction</span>
                     <span className="te-group-meta">
-                      {matchingPresetIndex >= 0 ? PRESETS[matchingPresetIndex].name : 'Custom'}
+                      {previewedPresetIndex !== null
+                        ? PRESETS[previewedPresetIndex].name
+                        : matchingPresetIndex >= 0 ? PRESETS[matchingPresetIndex].name : 'Custom'}
                     </span>
                   </div>
                   <div
@@ -557,39 +608,29 @@ export default function ThemeDrawer() {
                     role="radiogroup"
                     aria-labelledby="theme-editor-color-direction"
                     onKeyDown={handlePresetKeyDown}
+                    onMouseLeave={() => setPreviewedPresetIndex(null)}
+                    onBlur={() => setPreviewedPresetIndex(null)}
                   >
-                    {PRESETS.map((preset, index) => {
-                      const isSelected = matchingPresetIndex === index
-
-                      return (
-                        <button
-                          type="button"
-                          key={preset.name}
-                          ref={(element) => {
-                            presetRefs.current[index] = element
-                          }}
-                          className="te-preset"
-                          role="radio"
-                          aria-checked={isSelected}
-                          tabIndex={index === tabbablePresetIndex ? 0 : -1}
-                          onClick={() => applyColorPreset(index)}
-                        >
-                          <span
-                            className="te-preset-art"
-                            style={{ backgroundColor: preset.dot }}
-                            aria-hidden="true"
-                          >
-                            <span className="te-preset-art-band" />
-                            <span className="te-preset-art-dot" />
-                            <span className="te-preset-art-line" />
-                          </span>
-                          <span className="te-preset-name">
-                            <span>{preset.name}</span>
-                            {isSelected && <Check aria-hidden="true" />}
-                          </span>
-                        </button>
-                      )
-                    })}
+                    {PRESETS.map((preset, index) => (
+                      <button
+                        type="button"
+                        key={preset.name}
+                        ref={(element) => {
+                          presetRefs.current[index] = element
+                        }}
+                        className="te-preset"
+                        role="radio"
+                        aria-checked={matchingPresetIndex === index}
+                        aria-label={preset.name}
+                        title={preset.name}
+                        tabIndex={index === tabbablePresetIndex ? 0 : -1}
+                        onClick={() => applyColorPreset(index)}
+                        onMouseEnter={() => setPreviewedPresetIndex(index)}
+                        onFocus={() => setPreviewedPresetIndex(index)}
+                      >
+                        <span className="te-preset-swatch" style={{ backgroundColor: preset.dot }} aria-hidden="true" />
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
@@ -637,11 +678,6 @@ export default function ThemeDrawer() {
                     </button>
                   </div>
                 </div>
-              )}
-              {generatedDirection && (
-                <p className="te-hint" title={generatedDirection}>
-                  Last generated: {generatedDirection}
-                </p>
               )}
             </EditorSection>
           )}
@@ -911,6 +947,11 @@ export default function ThemeDrawer() {
                 isModified={theme.isModified}
                 onChange={theme.setToken}
                 onReset={theme.resetToken}
+              />
+              <ElevationPreview
+                {...hostSurface}
+                shadow={roleColor('shadow')}
+                shadowHeavy={roleColor('shadowHeavy')}
               />
             </EditorSection>
           )}
