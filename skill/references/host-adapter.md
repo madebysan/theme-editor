@@ -52,6 +52,8 @@ Every role maps to a distinct CSS custom property unless the values are intentio
 
 Audit the host for every shade that semantically belongs to the primary accent. A complete family normally includes base accent, accent text, foreground on accent, a soft container surface, and an interactive hover shade. Map all five roles and ensure Color Shuffle changes them together. The container may be derived from the accent and active background, but it must not remain a fixed shade after the accent changes.
 
+Curated color directions keep their accent on every host. On a light page the editor works out accent text from the resolved page color and uses a lighter container mix, so set `appearance` correctly for fixed-mode hosts.
+
 Do not absorb unrelated palettes into the accent family. Category colors, charts, ratings, success, warning, and danger should remain independent unless the host design explicitly treats them as brand-accent variants. Check accent text on both the page and accent container, and check the accent foreground on the filled accent.
 
 ## Token registry
@@ -62,7 +64,7 @@ Do not absorb unrelated palettes into the accent family. Category colors, charts
 - human label
 - capability category
 - correct control type
-- range metadata for numeric values
+- range metadata for numeric values: `min` and `max` bound both the slider and typed values, and `step` is the slider and arrow-key increment
 - a stable project-defined `fontRole` ID for font and related optical-size tokens
 - compatible `fontCategories` and optional local `fontOptions` for each font-family token
 

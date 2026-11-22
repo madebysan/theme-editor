@@ -5,7 +5,7 @@ What the inspector includes, the repository layout, local development and how th
 ## What it includes
 
 - One capability-driven inspector with independently collapsible Theme Directions, Palette & Accent, Typography, Surfaces, Shape & Density, Interaction States, Elevation, Motion, and Export sections
-- Curated preset browsing plus generated vivid, muted, deep, soft, and earthy five-role accent families
+- Curated color directions that stay readable on light and dark hosts, plus generated vivid, muted, deep, soft, and earthy five-role accent families
 - Thirty reusable font directions, any number of host-defined typography roles, categorized role-specific catalogs, and arbitrary typed Google Font loading
 - Full-theme generation across color, typography, surfaces, density, states, elevation, and motion while preserving the host's light or dark appearance
 - Undo/redo, original-theme comparison, reset, local checkpoint, import, and export
