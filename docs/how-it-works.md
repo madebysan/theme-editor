@@ -14,6 +14,10 @@ What the inspector includes, the repository layout, local development and how th
 - A semantic host adapter for project-specific CSS variables, appearance, typography roles, storage keys, Credits, and bundled fonts
 - Development-only rendering with project-specific localStorage persistence
 
+![The Surfaces section with its contrast list on the left, and all nine section titles with the Export section open on the right](screenshot-contrast.png)
+
+The inspector is one scrolling list. Each section opens on its own, shows how many of its tokens changed, and can be reset as a group. Export copies the theme as CSS variables, as JSON with only the changed tokens, or as JSON with every token, and reads a JSON file back in.
+
 ## Repository layout
 
 ```text
