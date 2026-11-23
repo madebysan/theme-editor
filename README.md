@@ -13,7 +13,7 @@ Development only, and it exports your theme as CSS or JSON tokens.</p>
 
 <p><a href="#install">Install</a></p>
 
-![Theme Editor docked beside a demo project tracker, with the accent changed to coral and the corner radius sliders raised](docs/screenshot.png)
+![Theme Editor open beside a demo project tracker while the accent color, font set, display size, corner radii and control height change one at a time](docs/demo.gif)
 
 Theme Editor adds an inspector to a running React app, for designers and developers who want to tune a visual system on the real product instead of in a mockup.
 
@@ -33,17 +33,20 @@ The skill reads your real CSS variables, copies in the editor, and connects only
 
 ![Two views of the inspector: theme directions and typography on the left, interaction states and motion with their previews on the right](docs/screenshot-sections.png)
 
-The inspector has its own colors and fonts, so it reads the same on a light or a dark app and does not change while you restyle what is under it. A contrast list measures your text pairs as the browser renders them. When a direction is worth keeping, copy it from Export. This is the theme in the first image:
+The inspector has its own colors and fonts, so it reads the same on a light or a dark app and does not change while you restyle what is under it. A contrast list measures your text pairs as the browser renders them. When a direction is worth keeping, copy it from Export. This is the theme the demo ends on:
 
 ```json
 {
-  "--primary": "#C2452D",
-  "--theme-accent-text": "#A8361F",
-  "--font-heading": "'Fraunces', serif",
-  "--radius-sm": "6px",
-  "--radius-md": "9px",
-  "--radius": "14px",
-  "--radius-lg": "18px"
+  "--primary": "#C2703A",
+  "--theme-accent-text": "#6E3F21",
+  "--primary-foreground": "#0A0A0B",
+  "--theme-accent-container": "color-mix(in srgb, var(--primary) 14%, var(--background))",
+  "--font-sans": "'Source Code Pro', monospace",
+  "--font-heading": "'Lora', serif",
+  "--font-display-size-adjust": "0.650",
+  "--radius-md": "20px",
+  "--radius": "22px",
+  "--control-height": "40px"
 }
 ```
 
