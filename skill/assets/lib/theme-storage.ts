@@ -17,15 +17,16 @@ export function parseThemeOverrides(value: unknown): ThemeOverrides | null {
   return hasOnlyThemeTokens ? Object.fromEntries(entries) : null
 }
 
-export function saveThemeOverrides(overrides: ThemeOverrides): void {
+export function saveThemeOverrides(overrides: ThemeOverrides): boolean {
   try {
     if (Object.keys(overrides).length === 0) {
       localStorage.removeItem(THEME_EDITOR_CONFIG.storageKey)
     } else {
       localStorage.setItem(THEME_EDITOR_CONFIG.storageKey, JSON.stringify(overrides))
     }
+    return true
   } catch {
-    // localStorage might be full or disabled — silently fail
+    return false
   }
 }
 

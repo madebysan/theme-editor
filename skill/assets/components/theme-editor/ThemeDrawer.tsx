@@ -559,6 +559,17 @@ export default function ThemeDrawer() {
           </div>
         </div>
 
+        {theme.saveFailed && (
+          <div className="te-notice" role="alert">
+            <span>Edits not saved. Export before reloading.</span>
+            <button type="button" className="te-text-button" onClick={theme.retrySave}>Retry</button>
+            <button type="button" className="te-text-button" onClick={() => {
+              setExpandedSections(current => ({ ...current, export: true }))
+              panelRef.current?.querySelector<HTMLButtonElement>('[aria-controls="theme-editor-export-section"]')?.focus()
+            }}>Export</button>
+          </div>
+        )}
+
         {theme.isPreviewingDefaults && (
           <div className="te-notice" role="status">
             Showing the original theme

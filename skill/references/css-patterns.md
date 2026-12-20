@@ -1,6 +1,6 @@
 # CSS Pattern Detection
 
-How to identify and handle different CSS file structures in san's React + Tailwind v4 + shadcn/ui projects.
+How to identify and handle different CSS file structures in React + Tailwind v4 + shadcn/ui projects.
 
 ## Pattern A: Standard (oklch)
 

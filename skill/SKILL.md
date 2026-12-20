@@ -1,6 +1,6 @@
 ---
 name: theme-editor
-description: Add, upgrade, apply, or remove a reusable floating Theme Editor in React projects using Tailwind CSS v4 and semantic CSS variables. Use when san asks to inject or invoke the Theme Editor, visually explore colors, typography, surfaces, shape, states, elevation, or motion, export theme tokens, apply an exported theme, or sync an older project installation with the canonical editor. Do not use for general UI redesigns that do not involve the Theme Editor.
+description: Add, upgrade, apply, or remove a reusable floating Theme Editor in React projects using Tailwind CSS v4 and semantic CSS variables. Use when the user asks to inject or invoke the Theme Editor, visually explore colors, typography, surfaces, shape, states, elevation, or motion, export theme tokens, apply an exported theme, or sync an older project installation with the canonical editor. Do not use for general UI redesigns that do not involve the Theme Editor.
 ---
 
 # Theme Editor
@@ -118,7 +118,7 @@ Treat an accent as a semantic family, not a single swatch. Map or add distinct v
 
 Wire every registered font role into its real consumers, including inline JSX/TSX styles. Resolve semantic CSS variables before building Canvas font strings and redraw Canvas surfaces when the variables change. A font control is incomplete if representative text still names the original family directly. Register as many roles as the host design needs; the shared runtime does not cap the role count.
 
-Use the host project name in storage keys. Credits link to `https://santiagoalonso.com` unless san explicitly provides another destination for the host.
+Use the host project name in storage keys. Credits link to `https://santiagoalonso.com` unless the user explicitly provides another destination for the host.
 
 ### 5. Add missing host tokens
 
@@ -181,7 +181,7 @@ Run the host's type check, tests, lint, and production build. Then verify in a d
 - checkpoint, export, import, Credits, reset, and comparison work
 - browser console has no new warnings or errors
 
-Do not spend time on mobile viewport behavior unless san asks.
+Do not spend time on mobile viewport behavior unless the user asks.
 
 ## Apply an exported theme
 
@@ -189,7 +189,7 @@ Accept a flat JSON object of CSS variable names and string values. Validate that
 
 Write values to the host's source-of-truth CSS block, preserving imports, layers, aliases, and unrelated variables. Convert color formats only when the existing file requires it. For fonts, use the host's established loading mechanism (`next/font`, stylesheet links, or local fonts) rather than relying on the editor's development loader.
 
-Run the host verification commands and keep the editor installed unless san asks to remove it.
+Run the host verification commands and keep the editor installed unless the user asks to remove it.
 
 ## Remove the editor
 

@@ -54,7 +54,7 @@ Ask the skill to apply an export and it writes the values into your stylesheet. 
 
 ## Privacy
 
-Your changes are saved in the browser's local storage, one set per project. Fonts are requested from Google Fonts: the families your tokens name and any you try. The skill wires the editor to render only in development.
+Your changes are saved in the browser's local storage, one set per project. If storage is full or blocked, use Retry or Export before reloading. Fonts are requested from Google Fonts: the families your tokens name and any you try. The skill wires the editor to render only in development.
 
 ## Limits
 
@@ -66,7 +66,7 @@ It needs components that read semantic CSS variables, the pattern Tailwind v4's 
 curl -fsSL https://raw.githubusercontent.com/madebysan/theme-editor/main/install.sh | bash
 ```
 
-It needs `git`, and installs to `~/.agents/skills/theme-editor` (set `THEME_EDITOR_SKILLS_DIR` for another folder). Running it again replaces the skill and keeps the previous copy in `.theme-editor-backups`. Start a new Codex task and invoke `$theme-editor` in your project. To work on the editor itself, see [local development](docs/how-it-works.md#local-development). Product principles are in [DESIGN.md](DESIGN.md).
+It needs `git`, and installs to `~/.agents/skills/theme-editor` (set `THEME_EDITOR_SKILLS_DIR` for another folder). Running it again replaces the skill and keeps the previous copy in `.theme-editor-backups`. The installer checks the new files before moving the current copy and attempts to restore it if switching fails. If restoration fails, move the backup path printed by the installer back to the active location. Start a new Codex task and invoke `$theme-editor` in your project. To work on the editor itself, see [local development](docs/how-it-works.md#local-development). Product principles are in [DESIGN.md](DESIGN.md).
 
 ---
 

@@ -8,7 +8,7 @@ Shared components and generators import `THEME_EDITOR_CONFIG`. Keep project name
 
 Configure:
 
-- `creditsUrl`: `https://santiagoalonso.com` unless san explicitly provides another host destination
+- `creditsUrl`: `https://santiagoalonso.com` unless the user explicitly provides another host destination
 - `storageKey` and `snapshotKey`: unique, versioned keys using the host project name
 - `appearance`: `light` or `dark` for fixed-mode projects; `auto` for projects whose active mode can change
 - `roles`: semantic role to real CSS variable mapping

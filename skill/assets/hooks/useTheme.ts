@@ -155,13 +155,15 @@ export function useTheme({ shortcutsEnabled = true }: UseThemeOptions = {}) {
   const [state, dispatch] = useReducer(themeReducer, undefined, () => createThemeState())
   const [isPreviewingDefaults, setIsPreviewingDefaults] = useState(false)
 
-  const saveTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const stored = useRef(state.overrides)
   const previousAppliedOverridesRef = useRef<ThemeOverrides>(state.overrides)
 
   // Defer localStorage access until after mount so server and first client render match.
   useEffect(() => {
     const storedOverrides = loadThemeOverrides()
     if (Object.keys(storedOverrides).length > 0) {
+      stored.current = storedOverrides
       dispatch({ type: 'RESTORE', overrides: storedOverrides })
     }
   }, [])
@@ -180,16 +182,21 @@ export function useTheme({ shortcutsEnabled = true }: UseThemeOptions = {}) {
     previousAppliedOverridesRef.current = appliedOverrides
   }, [isPreviewingDefaults, state.overrides])
 
-  // Debounce-save to localStorage
-  useEffect(() => {
-    if (saveTimeout.current) clearTimeout(saveTimeout.current)
-    saveTimeout.current = setTimeout(() => {
-      saveThemeOverrides(state.overrides)
-    }, 300)
-    return () => {
-      if (saveTimeout.current) clearTimeout(saveTimeout.current)
-    }
+  const retrySave = useCallback(() => {
+    const saved = saveThemeOverrides(state.overrides)
+    if (saved) stored.current = state.overrides
+    setSaveFailed(!saved)
   }, [state.overrides])
+
+  useEffect(() => {
+    if (stored.current === state.overrides) {
+      // Undo can return to the last persisted state after a failed write.
+      setSaveFailed(false)
+      return
+    }
+    const timeout = setTimeout(retrySave, 300)
+    return () => clearTimeout(timeout)
+  }, [state.overrides, retrySave])
 
   // Keyboard shortcuts: Cmd+Z = undo, Cmd+Shift+Z = redo
   useEffect(() => {
@@ -348,6 +355,8 @@ export function useTheme({ shortcutsEnabled = true }: UseThemeOptions = {}) {
     applyPreset,
     isPreviewingDefaults,
     togglePreviewDefaults,
+    saveFailed,
+    retrySave,
     saveSnapshot,
     restoreSnapshot,
     hasSnapshot,
