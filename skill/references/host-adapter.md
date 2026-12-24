@@ -24,6 +24,12 @@ appearance: 'light' as ThemeAppearancePreference,
 
 Use `auto` for projects with a real light/dark switch. The editor resolves the active background and text CSS variables through the browser before generating a complete theme, so modern color syntax such as `oklch()` and nested `var()` values remains detectable. Full-theme generation then draws surfaces, borders, text, and shadows from the matching appearance library. Color-only shuffle never changes the surface mode.
 
+`auto` detects the active mode; it does not keep a theme per mode. Each token has one `defaultValue`, edits are saved in one set, and they show in both modes. On a host with light and dark modes, tune one mode at a time:
+
+- Register the values of the mode being tuned as `defaultValue`, and keep the app in that mode while editing.
+- Apply only the **Changed JSON** tokens, to the block that defines that mode. Never paste the full CSS export: its `:root` block can override the other mode.
+- To tune the other mode, apply or discard the current edits, replace every `defaultValue` with that mode's values, and raise the version in `storageKey` and `snapshotKey`.
+
 ## Required semantic roles
 
 | Role | Meaning |
@@ -60,7 +66,7 @@ Do not absorb unrelated palettes into the accent family. Category colors, charts
 
 `THEME_TOKENS` controls which sections and controls appear. Include only tokens with visible consumers in the host. Each entry needs:
 
-- current default value from CSS
+- current default value from CSS, updated whenever a theme is applied (see Apply in `SKILL.md`)
 - human label
 - capability category
 - correct control type

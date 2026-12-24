@@ -1,9 +1,10 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ChevronDown, Shuffle } from 'lucide-react'
 import type { ThemeToken } from '../../lib/theme-defaults'
 import { THEME_EDITOR_CONFIG } from '../../lib/theme-config'
 import { loadGoogleFont } from '../../lib/theme-presets'
 import { ResetButton, getTokenTitle } from './controls'
+import { parseTypedFontFamily } from './font'
 
 interface FontControlProps {
   token: ThemeToken
@@ -47,6 +48,9 @@ export default function FontControl({
   onShuffle,
 }: FontControlProps) {
   const inputId = useId()
+  // Text being typed. Only a valid font family reaches the theme; an empty field means the original.
+  const [draft, setDraft] = useState<string | null>(null)
+  const draftIsInvalid = Boolean(draft?.trim()) && parseTypedFontFamily(draft ?? '') === null
   const selectedOption = options.includes(value) ? value : ''
 
   // Debouncing avoids requesting a partial font name on every keystroke.
@@ -57,6 +61,12 @@ export default function FontControl({
     const timeout = window.setTimeout(() => loadGoogleFont(fontName), 350)
     return () => window.clearTimeout(timeout)
   }, [value])
+
+  const handleTextChange = (nextText: string) => {
+    setDraft(nextText)
+    const nextValue = nextText.trim() ? parseTypedFontFamily(nextText) : token.defaultValue
+    if (nextValue !== null && nextValue !== value) onChange(nextValue)
+  }
 
   return (
     <div className="te-font">
@@ -80,9 +90,11 @@ export default function FontControl({
           id={inputId}
           type="text"
           className="te-combo-input"
-          value={value}
-          title={value}
-          onChange={(event) => onChange(event.target.value)}
+          value={draft ?? value}
+          title={draft ?? value}
+          onChange={(event) => handleTextChange(event.target.value)}
+          onBlur={() => setDraft(null)}
+          aria-invalid={draftIsInvalid || undefined}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
@@ -92,7 +104,10 @@ export default function FontControl({
           <select
             aria-label={`Choose ${token.label}`}
             value={selectedOption}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => {
+              setDraft(null)
+              onChange(event.target.value)
+            }}
           >
             {!selectedOption && <option value="" disabled>Custom font</option>}
             {options.map((option) => (

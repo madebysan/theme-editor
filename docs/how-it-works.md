@@ -12,7 +12,7 @@ What the inspector includes, the repository layout, local development and how th
 - An inspector that keeps its own look on any host: one private stylesheet, no host tokens or utility classes
 - Contrast checks measured as the browser renders them, including `oklch()`, `color-mix()` and translucent colors
 - A semantic host adapter for project-specific CSS variables, appearance, typography roles, storage keys, Credits, and bundled fonts
-- Development-only rendering with project-specific localStorage persistence
+- Development-only loading and rendering with project-specific localStorage persistence
 
 ![The Surfaces section with its contrast list on the left, and all nine section titles with the Export section open on the right](screenshot-contrast.png)
 
@@ -57,7 +57,7 @@ Contributors can link a checkout directly into the active skills directory:
 1. Audit the host project’s real CSS variables and component usage, then expose only controls with visible consumers.
 2. Copy the shared runtime without flattening its folders.
 3. Generate `theme-config.ts` and `theme-defaults.ts` for the host’s semantic tokens.
-4. Render the editor only in development.
-5. Verify the live desktop surface, browser console, tests, and production build.
+4. Load the editor through a development-only dynamic import.
+5. Verify the live desktop surface, browser console, tests, and production build, and search the build output for the editor.
 
 See [DESIGN.md](../DESIGN.md) for the product principles and runtime boundaries.
