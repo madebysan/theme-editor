@@ -54,11 +54,11 @@ Ask the skill to apply an export and it writes the values into your stylesheet. 
 
 ## Privacy
 
-Your changes are saved in the browser's local storage, one set per project. If storage is full or blocked, use Retry or Export before reloading. Fonts are requested from Google Fonts: the families your tokens name and any you try. The skill wires the editor to render only in development.
+Your changes are saved in the browser's local storage, one set per project. If storage is full or blocked, use Retry or Export before reloading. Fonts are requested from Google Fonts: the families your tokens name and any you try. The skill loads the editor only in development, so its code and styles stay out of your production build.
 
 ## Limits
 
-It needs components that read semantic CSS variables, the pattern Tailwind v4's `@theme inline` sets up. Hard-coded colors and sizes stay out of reach until the skill wires them to a token. The inspector is built for desktop screens. Fonts you try come through the editor's own loader, so a theme you keep needs its fonts loaded the way your app already loads them.
+It needs components that read semantic CSS variables, the pattern Tailwind v4's `@theme inline` sets up. Hard-coded colors and sizes stay out of reach until the skill wires them to a token. One session tunes one mode: in an app with light and dark, your edits show in both, so apply only the changed tokens to the mode you tuned and do not paste the full CSS export. The inspector is built for desktop screens. Fonts you try come through the editor's own loader, so a theme you keep needs its fonts loaded the way your app already loads them.
 
 ## Install
 

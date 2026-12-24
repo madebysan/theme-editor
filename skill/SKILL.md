@@ -140,27 +140,56 @@ Wire them into real components before exposing them. A token with no visible con
 
 ### 6. Wire development-only rendering
 
-Add `ThemeDrawer` at the application root:
+Load `ThemeDrawer` at the application root through a development-only dynamic import. Never import it statically: a hidden element still ships the editor's code and styles to every visitor.
+
+For the Next.js App Router, in the root layout:
 
 ```tsx
-{process.env.NODE_ENV === 'development' && <ThemeDrawer />}
+import dynamic from 'next/dynamic'
+
+const ThemeDrawer = process.env.NODE_ENV === 'development'
+  ? dynamic(() => import('../components/theme-editor/ThemeDrawer'))
+  : null
+
+// Last inside <body>
+{ThemeDrawer && <ThemeDrawer />}
 ```
 
-For Vite:
+For Vite, in the root component:
 
 ```tsx
-{import.meta.env.DEV && <ThemeDrawer />}
+import { lazy, Suspense } from 'react'
+
+const ThemeDrawer = import.meta.env.DEV
+  ? lazy(() => import('./components/theme-editor/ThemeDrawer'))
+  : null
+
+// Last in the returned markup
+{ThemeDrawer && (
+  <Suspense fallback={null}>
+    <ThemeDrawer />
+  </Suspense>
+)}
 ```
 
-`ThemeDrawer.tsx` imports its stylesheet itself, which Vite and the Next.js App Router both allow. If a setup rejects a CSS import inside a component, import `components/theme-editor/theme-editor-chrome.css` from the root layout instead, behind the same development check where the bundler supports it.
+Keep the check and the `import()` in one expression, as above, so the bundler can drop both. Adjust the path to the host's folders. On upgrade, replace an older static import with this one.
 
-The editor restores its saved overrides when it mounts. If the host needs them before first paint, call `applyThemeOverrides(loadThemeOverrides())` early, from `lib/theme-apply.ts` and `lib/theme-storage.ts`.
+`ThemeDrawer.tsx` imports its stylesheet itself, which Vite and the Next.js App Router both allow. If a setup rejects a CSS import inside a component, load `components/theme-editor/theme-editor-chrome.css` from the root entry instead, with a dynamic import behind the same development check where the bundler supports it.
+
+The editor restores its saved overrides when it mounts. If the host needs them before first paint, call `applyThemeOverrides(loadThemeOverrides())` early, from `lib/theme-apply.ts` and `lib/theme-storage.ts`, loaded the same way: dynamic imports behind the development check, awaited before the first render.
 
 Never include the editor in production output.
 
 ### 7. Verify the real surface
 
-Run the host's type check, tests, lint, and production build. Then verify in a desktop browser:
+Run the host's type check, tests, lint, and production build. Then search the fresh production output for the editor. This must print nothing:
+
+```bash
+grep -rlE 'te-root|theme-editor-panel' .next/static .next/server   # Next.js
+grep -rlE 'te-root|theme-editor-panel' dist                        # Vite
+```
+
+A match means something still imports the editor statically. Then verify in a desktop browser:
 
 - trigger opens, focus moves into the panel, and Escape returns focus to the trigger
 - the inspector's own text, fields, radii, and typeface look the same on this host as in the reference, and stay the same after a full-theme generation
@@ -188,6 +217,16 @@ Do not spend time on mobile viewport behavior unless the user asks.
 Accept a flat JSON object of CSS variable names and string values. Validate that every key starts with `--` and every value is a string.
 
 Write values to the host's source-of-truth CSS block, preserving imports, layers, aliases, and unrelated variables. Convert color formats only when the existing file requires it. For fonts, use the host's established loading mechanism (`next/font`, stylesheet links, or local fonts) rather than relying on the editor's development loader.
+
+One session tunes one mode. Edits are written on `<html>`, so they show in light and dark alike, and the CSS and Full JSON exports list every registered token, including the ones nobody changed. On a host with light and dark modes, find out which mode was tuned and write only the tokens from **Changed JSON** to the block that defines that mode, such as `:root` or `.dark`, even where `references/css-patterns.md` describes writing both. A token that only `:root` defines, such as a radius, is shared: keep it there unless the modes should differ. Never paste the full CSS export into a two-mode host: its `:root` block can override the other mode.
+
+Then make the applied theme the editor's new original:
+
+1. In `lib/theme-defaults.ts`, set `defaultValue` of every token you wrote to the value now in the CSS.
+2. In `lib/theme-config.ts`, raise the version at the end of both `storageKey` and `snapshotKey`. This drops the saved edits and the checkpoint, which belong to the old theme. If the user wants to keep the checkpoint, have them restore it and copy it with **Full JSON** first.
+3. Reload the app and open the editor: it shows the applied values and no changed tokens.
+
+Without this step the editor still treats the old theme as the original, and the next full export brings it back.
 
 Run the host verification commands and keep the editor installed unless the user asks to remove it.
 

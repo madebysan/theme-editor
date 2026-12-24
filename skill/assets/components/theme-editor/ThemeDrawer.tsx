@@ -218,6 +218,8 @@ export default function ThemeDrawer() {
   const [previewedPresetIndex, setPreviewedPresetIndex] = useState<number | null>(null)
   // The page the host renders, read from the browser after each change.
   const [hostPage, setHostPage] = useState<PresetPage | null>(null)
+  // Counts the times the host may have switched mode, which changes the page without an edit.
+  const [hostModeRevision, setHostModeRevision] = useState(0)
   // Undo shortcuts belong to the editor only while it is open.
   const theme = useTheme({ shortcutsEnabled: open })
   const panelRef = useRef<HTMLDivElement>(null)
@@ -274,7 +276,7 @@ export default function ThemeDrawer() {
     motion: motionTokens.filter((token) => theme.isModified(token.cssVar)).length,
   }
   // The contrast check measures the page again whenever this changes.
-  const appliedRevision = theme.isPreviewingDefaults ? 'original' : theme.exportOverridesAsJSON()
+  const appliedRevision = `${hostModeRevision}:${theme.isPreviewingDefaults ? 'original' : theme.exportOverridesAsJSON()}`
   const hostSurface = {
     surfaceColor: roleColor('background'),
     panelColor: roleColor('panelSurface'),
@@ -316,6 +318,28 @@ export default function ThemeDrawer() {
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [closeEditor, open])
+
+  // Hosts switch between light and dark with a class or data attribute, or follow the system.
+  useEffect(() => {
+    if (!open) return
+    const measureAgain = () => setHostModeRevision((revision) => revision + 1)
+    // Style changes are skipped: the editor writes every edit to the style of <html>.
+    const observer = new MutationObserver((records) => {
+      if (records.some(({ attributeName }) => attributeName === 'class' || attributeName?.startsWith('data-'))) {
+        measureAgain()
+      }
+    })
+    observer.observe(document.documentElement, { attributes: true })
+    observer.observe(document.body, { attributes: true })
+    const systemMode = window.matchMedia('(prefers-color-scheme: dark)')
+    systemMode.addEventListener('change', measureAgain)
+    // The host may have switched while the editor was closed.
+    measureAgain()
+    return () => {
+      observer.disconnect()
+      systemMode.removeEventListener('change', measureAgain)
+    }
+  }, [open])
 
   // The theme hook writes tokens to the page in its own effect, after this one; a microtask
   // reads the page once that has happened.

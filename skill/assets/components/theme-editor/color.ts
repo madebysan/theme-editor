@@ -37,6 +37,11 @@ function getProbe(): HTMLSpanElement | null {
   wrapper.setAttribute('aria-hidden', 'true')
   wrapper.style.cssText = `position:fixed;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;color:${UNRESOLVED_SENTINEL}`
   probe = document.createElement('span')
+  // A host that animates every color would otherwise be measured mid-transition.
+  for (const element of [wrapper, probe]) {
+    element.style.setProperty('transition', 'none', 'important')
+    element.style.setProperty('animation', 'none', 'important')
+  }
   wrapper.append(probe)
   document.body.append(wrapper)
   // Browsers may reformat the sentinel, so compare against what it computes to.
